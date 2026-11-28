@@ -101,6 +101,7 @@ body.reg-lock { overflow: hidden; }
 .reg-fields input[aria-invalid="true"], .reg-check input[aria-invalid="true"] { border-color: #b3261e; outline: 2px solid #b3261e; }
 .reg-err { display: block; margin-top: 4px; font-size: 13px; color: #b3261e; }
 .reg-check { display: flex; gap: 10px; align-items: flex-start; font-size: 14.5px; cursor: pointer; }
+.reg-fields label.reg-check { display: flex; font: 400 14.5px/1.5 var(--sans); letter-spacing: 0; color: var(--ink); margin: 0; }
 .reg-check input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--gold); flex-shrink: 0; }
 .reg-hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
 .reg-link { background: none; border: 0; padding: 0; font: 700 13px/1.2 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--navy); cursor: pointer; text-decoration: underline; }
