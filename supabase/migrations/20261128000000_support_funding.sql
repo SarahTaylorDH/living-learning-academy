@@ -290,7 +290,7 @@ begin
         || '<ul style="padding-left:20px">'
         || '<li>talk about what helps your child do well, including whether a support worker would help in class'
         || case when 'autism' = any(coalesce(o.support_types, '{}')) or o.funding_source = 'autism-funding'
-                then ' and how we can best support autistic learners' else '' end || '</li>'
+                then ' and how we can best support children with autism (ASD)' else '' end || '</li>'
         || '<li>connect the course to your child''s IEP goals, if they have an IEP</li>'
         || '<li>help you with the next steps for ' || lla_html(lla_funding_label(o.funding_source)) || '</li></ul>'
         || case o.funding_source
