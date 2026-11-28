@@ -1,6 +1,6 @@
 # Support needs and funding (Phase 1)
 
-On the **Payment** step of `/register/`, families can tick **"My child has a disability or additional support needs."** They then answer:
+On each child's details (the first form after **Register**), families can tick **"This child has a disability or additional support needs."** Allergies or medical needs only are told not to tick it (those go on the child information form). If any child is ticked, the **Payment** step shows a "Support for [names]" section asking:
 
 1. What type of support need (required, choose all that apply): Autism (ASD); ADHD or attention; Learning disability; Developmental or intellectual disability; Physical disability or mobility; Hearing, vision or communication; Behavioural, social or emotional; Other. Families with allergies or medical needs only are told not to tick the box; those go on the child information form.
 2. What helps their child do well in a group (optional, no medical details)
