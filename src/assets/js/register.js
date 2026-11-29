@@ -41,12 +41,13 @@
       mentor: 'Drea Humphrey', creds: 'Investigative Journalist · Documentarian · LLA Founder',
       tagline: 'Critical Thinking for Kids', episode: 'Adventure 1: The Mystery of the Missing Ark',
       hook: 'Your junior detective’s first big case is waiting.',
-      blurb: 'Led by investigative journalist, documentarian and LLA founder Drea Humphrey, children hunt for clues, explore Scripture and investigate the mystery of the Ark of the Covenant.',
+      blurb: 'Led by investigative journalist, documentarian and LLA founder Drea Humphrey, children embark on a mission to investigate the historical mystery of the Ark of the Covenant. They’ll hunt for clues in Scripture and other sources, then piece together the evidence to build their best theory.',
+      blurbBold: 'Where is the Ark of the Covenant today?',
       learn: ['Observing carefully and spotting clues', 'What is known about the Ark of the Covenant', 'Asking thoughtful questions and checking claims', 'Presenting their conclusions to the class and parents about where the Ark likely is, based on the evidence they’ve gathered'],
       climb: [['C', 'Character: honesty and fairness when weighing evidence'], ['L', 'Leadership: the courage to share findings and work as a team'], ['I', 'Independent thinking: questioning claims and testing what is true'], ['M', 'Mastery of life skills: careful observation, listening and reasoning'], ['B', 'Building impact: using truth to help and encourage others']],
       faith: 'Taught from a Christian worldview, with Scripture woven into every class: children learn that God is the source of all truth, and how to seek it carefully, wisely and with an open Bible. Everyone is welcome.',
       verse: { text: '“Prove all things; hold fast that which is good.”', ref: '1 Thessalonians 5:21 (KJV)' } },
-    { slug: 'intro-entrepreneurship', name: 'LLA Young Entrepreneurs', ref: 'Young Entrepreneurs', time: '12–2 pm', ages: '13–18', fw: 'CV', max: 20, dates: DATES_MAR12,
+    { slug: 'intro-entrepreneurship', name: 'LLA Young Entrepreneurs', ref: 'Young Entrepreneurs', time: '12–2 pm', ages: '12–18', fw: 'CV', max: 20, dates: DATES_MAR12,
       mentor: 'Jennifer Rees', creds: 'Entrepreneur · Financial Advisor · Education Assistant · LLA Chief Programs Officer',
       tagline: 'Business Startup Skills for Teens',
       hook: 'Teens bring their own idea and leave with a real business, ready to launch.',
@@ -285,15 +286,15 @@
     var c = state.course;
     return '<div class="reg-body">' +
       (c.hook ? '<p class="reg-hook">' + esc(c.hook) + '</p>' : '') +
-      '<p style="font-size:16.5px">' + esc(c.blurb) + '</p>' +
+      '<p style="font-size:16.5px">' + esc(c.blurb) + (c.blurbBold ? ' <strong>' + esc(c.blurbBold) + '</strong>' : '') + '</p>' +
       '<div><p class="reg-label">What they\'ll learn</p><ul class="reg-points">' + c.learn.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul></div>' +
       (c.climb ? '<div><p class="reg-label">C.L.I.M.B. in action</p><ul class="reg-climb">' + c.climb.map(function (x) { return '<li><b>' + esc(x[0]) + '</b>' + esc(x[1]) + '</li>'; }).join('') + '</ul></div>' : '') +
       (c.faith ? '<div class="reg-faith"><p>' + esc(c.faith) + '</p>' + (c.verse ? '<p class="reg-verse">' + esc(c.verse.text) + ' <cite>' + esc(c.verse.ref) + '</cite></p>' : '') + '</div>' : '') +
       '<div class="reg-mentor"><span class="reg-mentor__label">Your Mentor</span><span class="reg-mentor__name">' + esc(c.mentor) + '</span><span class="reg-mentor__creds">' + esc(c.creds) + '</span></div>' +
       '<div class="reg-details">' +
         '<p><strong>When:</strong> ' + esc(whenOf(c)) + '</p>' +
-        '<p><strong>Where:</strong> ' + esc(placeOf(c)) + ' (address emailed once you\'ve paid)</p>' +
-        '<p><strong>Class size:</strong> 8–' + c.max + ' learners' + spotsText(c, ' · ') + '</p>' +
+        '<p><strong>Where:</strong> ' + esc(placeOf(c)) + ' (exact location emailed after registration)</p>' +
+        (spotsText(c, '') ? '<p>' + spotsText(c, '') + '</p>' : '') +
       '</div>' +
       '<div class="reg-foot"><div class="reg-cost"><p><span class="reg-price" style="font-size:30px">' + money(MONTHLY) + '<small> per month</small></span></p><p class="reg-price__note">This course runs ' + MONTHS + ' months (8 weeks). Pay ' + money(MONTHLY) + ' a month or in full.</p>' +
         '<p class="reg-note">Pay monthly, or pay in full</p>' +
@@ -402,7 +403,7 @@
           '<span class="reg-note" style="display:block;margin-top:6px">Tell us the family who told you about LLA. If they\'ve registered with LLA, we\'ll email them a $20 coupon for their next course, and we\'ll try to connect your children with families you know.</span></div>') +
       '<div class="reg-hp" aria-hidden="true"><label for="reg-website">Leave this empty</label><input id="reg-website" name="website" type="text" tabindex="-1" autocomplete="off"></div>' +
       (state.policy_ack ? '' :
-        '<label class="reg-check"><input type="checkbox" name="policy_ack"' + (state.errors.policy_ack ? ' aria-invalid="true"' : '') + '> <span>I understand that each course needs 8–10 learners to run, and I\'ll get a full refund or transfer if it doesn\'t.</span></label>' +
+        '<label class="reg-check"><input type="checkbox" name="policy_ack"' + (state.errors.policy_ack ? ' aria-invalid="true"' : '') + '> <span>I understand that if a course doesn\'t have enough learners to run, I\'ll get a full refund or can transfer to another course.</span></label>' +
         (state.errors.policy_ack ? '<span class="reg-err">' + esc(state.errors.policy_ack) + '</span>' : '')) +
       '<p class="reg-note">Please don\'t include health information here. We\'ll send a secure child information form after you register.</p>' +
       '<div class="reg-foot"><button type="button" class="reg-link" data-go="details">← Back</button>' +
@@ -755,7 +756,7 @@
       else if (emailTypo(state.referrer_email)) e.referrer_email = 'Invalid email address. Did you mean ' + emailTypo(state.referrer_email) + '?';
       else if (state.referrer_email.toLowerCase() === (state.family.email || '').toLowerCase()) e.referrer_email = 'Please enter the other family\'s email, not yours.';
     }
-    if (!state.policy_ack) e.policy_ack = 'Please confirm you understand the minimum class size.';
+    if (!state.policy_ack) e.policy_ack = 'Please confirm you understand the course refund and transfer policy.';
     return e;
   }
   function submit(form) {
