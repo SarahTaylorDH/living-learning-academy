@@ -41,7 +41,7 @@
       mentor: 'Drea Humphrey', creds: 'Investigative Journalist · Documentarian · LLA Founder',
       tagline: 'Critical Thinking for Kids', episode: 'Adventure 1: The Mystery of the Missing Ark',
       hook: 'Your junior detective’s first big case is waiting.',
-      blurb: 'Led by investigative journalist, documentarian and LLA founder Drea Humphrey, children embark on a mission to investigate the historical mystery of the Ark of the Covenant. They’ll hunt for clues in Scripture and other sources, then piece together the evidence to build their best theory.',
+      blurb: 'Led by investigative journalist, documentarian and LLA founder Drea Humphrey, children embark on a mission to investigate the historical mystery of the Ark of the Covenant. They’ll hunt for clues in Scripture and other sources, then piece together the evidence to build their best theory:',
       blurbBold: 'Where is the Ark of the Covenant today?',
       learn: ['Observing carefully and spotting clues', 'What is known about the Ark of the Covenant', 'Asking thoughtful questions and checking claims', 'Presenting their conclusions to the class and parents about where the Ark likely is, based on the evidence they’ve gathered'],
       climb: [['C', 'Character: honesty and fairness when weighing evidence'], ['L', 'Leadership: the courage to share findings and work as a team'], ['I', 'Independent thinking: questioning claims and testing what is true'], ['M', 'Mastery of life skills: careful observation, listening and reasoning'], ['B', 'Building impact: using truth to help and encourage others']],
