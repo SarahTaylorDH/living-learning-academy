@@ -293,7 +293,7 @@
       '<div class="reg-mentor"><span class="reg-mentor__label">Your Mentor</span><span class="reg-mentor__name">' + esc(c.mentor) + '</span><span class="reg-mentor__creds">' + esc(c.creds) + '</span></div>' +
       '<div class="reg-details">' +
         '<p><strong>When:</strong> ' + esc(whenOf(c)) + '</p>' +
-        '<p><strong>Where:</strong> ' + esc(placeOf(c)) + '</p>' +
+        '<p><strong>Where:</strong> LLA Langley Hub, Walnut Grove area, ' + esc(placeOf(c)) + '</p>' +
         (spotsText(c, '') ? '<p>' + spotsText(c, '') + '</p>' : '') +
       '</div>' +
       '<div class="reg-foot"><div class="reg-cost"><p><span class="reg-price" style="font-size:30px">' + money(MONTHLY) + '<small> per month</small></span></p><p class="reg-price__note">This course runs ' + MONTHS + ' months (8 weeks). Pay ' + money(MONTHLY) + ' a month or in full.</p>' +
