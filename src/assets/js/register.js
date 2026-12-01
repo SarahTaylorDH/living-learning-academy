@@ -134,7 +134,7 @@
   }
 
   // Enrollment Fund gift (cents): only when paying in full, never for funded families.
-  var FUND_MIN = 500, FUND_MAX = 100000;
+  var FUND_MIN = 500, FUND_MAX = 500000;
   function fundOtherCents() {
     var v = parseFloat(String(state.fundOther || '').replace(/[^0-9.]/g, ''));
     return isFinite(v) ? Math.round(v * 100) : 0;
@@ -156,9 +156,9 @@
         seg('fund', '2000', '$20', 'twice the impact') +
         seg('fund', 'other', 'Other', 'your amount') +
       '</div>' +
-      (state.fund === 'other' ? '<div class="reg-fields" style="grid-template-columns:1fr;margin-top:10px"><div><label for="reg-fund_other">Your gift ($5 to $1,000)</label>' +
+      (state.fund === 'other' ? '<div class="reg-fields" style="grid-template-columns:1fr;margin-top:10px"><div><label for="reg-fund_other">Your gift amount ($)</label>' +
         '<input id="reg-fund_other" name="fund_other" type="text" inputmode="decimal" maxlength="8" placeholder="e.g. 15" value="' + esc(state.fundOther) + '"></div></div>' : '') +
-      (fundCents() ? '<p class="reg-note reg-hint">Thank you! Your gift of ' + money(fundCents()) + ' is added to your total today.</p>' : '') +
+      (fundCents() ? '<p class="reg-note reg-hint"><strong>Thank you for your generous donation of ' + money(fundCents()) + '.</strong> It\'s added to your total today. Typed the wrong amount? Change it above, or email <a href="mailto:' + esc(CONTACT) + '">' + esc(CONTACT) + '</a> and we\'ll gladly sort it out.</p>' : '') +
       '</div>';
   }
 
@@ -848,7 +848,7 @@
     }
     if (!isFunded && state.plan === 'full' && state.fund === 'other') {
       var oc = fundOtherCents();
-      if (oc < FUND_MIN || oc > FUND_MAX) { state.notice = 'Please enter a gift between $5 and $1,000, or choose No thank you.'; render('input[name="fund_other"]'); return; }
+      if (oc < FUND_MIN || oc > FUND_MAX) { state.notice = 'Please enter a gift between $5 and $5,000, or choose No thank you.'; render('input[name="fund_other"]'); return; }
     }
     var list = priced();
     var summary = { kids: kids().map(function (k) { return k.first; }), count: list.length, total: totals().full + fundCents(), fund: fundCents(), support: state.support,

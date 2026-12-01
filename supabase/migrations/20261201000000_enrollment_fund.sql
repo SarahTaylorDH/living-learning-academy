@@ -7,7 +7,7 @@
 alter table public.orders add column if not exists fund_cents int not null default 0;
 do $$ begin
   if not exists (select 1 from pg_constraint where conname = 'orders_fund_cents_range') then
-    alter table public.orders add constraint orders_fund_cents_range check (fund_cents between 0 and 100000);
+    alter table public.orders add constraint orders_fund_cents_range check (fund_cents between 0 and 500000);
   end if;
 end $$;
 
@@ -88,7 +88,7 @@ begin
     if char_length(trim(coalesce(s->>'best_contact', ''))) < 3 then raise exception 'best_contact_required'; end if;
   end if;
   if jsonb_typeof(p->'items') is distinct from 'array' or jsonb_array_length(p->'items') not between 1 and 8 then raise exception 'bad_items'; end if;
-  if fund <> 0 and (fund < 500 or fund > 100000 or meth not in ('card', 'etransfer') or pl <> 'full') then raise exception 'bad_fund'; end if;
+  if fund <> 0 and (fund < 500 or fund > 500000 or meth not in ('card', 'etransfer') or pl <> 'full') then raise exception 'bad_fund'; end if;
   if coalesce((p->>'policy_ack')::boolean, false) is not true then raise exception 'policy_ack_required'; end if;
   if f is null or coalesce(f->>'email', '') !~ '^[^\s@]+@[^\s@]+\.[^\s@]+$' then raise exception 'bad_email'; end if;
   is_staff := lower(f->>'email') = any (select lower(x) from unnest(lla_staff_emails()) x);
