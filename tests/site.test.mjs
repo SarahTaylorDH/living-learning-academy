@@ -156,3 +156,16 @@ test('no page shows the email sign-up pop-up (removed Nov 16, 2026, now that cou
     assert.doesNotMatch(html, /assets\/js\/popup\.js/, p);
   }
 });
+
+test('Enrollment Fund gift: offered when paying in full, sent as fund_cents, own Square line, not tax-deductible', () => {
+  const reg = readFileSync(path.join(ROOT, 'src/assets/js/register.js'), 'utf8');
+  assert.match(reg, /Help a child join/);
+  assert.match(reg, /not tax-deductible/);
+  assert.match(reg, /fund_cents: isFunded \? 0 : fundCents\(\)/);
+  assert.match(reg, /state\.plan !== 'full'/);   // never for monthly or funded families
+  const fn = readFileSync(path.join(ROOT, 'supabase/functions/checkout/index.ts'), 'utf8');
+  assert.match(fn, /Enrollment Fund gift/);
+  const sql = readFileSync(path.join(ROOT, 'supabase/migrations/20261201000000_enrollment_fund.sql'), 'utf8');
+  assert.match(sql, /donate@livinglearningacademy\.com/);
+  assert.match(sql, /enrollment_fund_summary/);
+});
