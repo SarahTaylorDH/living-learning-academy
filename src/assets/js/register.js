@@ -158,7 +158,7 @@
       '</div>' +
       (state.fund === 'other' ? '<div class="reg-fields" style="grid-template-columns:1fr;margin-top:10px"><div><label for="reg-fund_other">Your gift amount ($)</label>' +
         '<input id="reg-fund_other" name="fund_other" type="text" inputmode="decimal" maxlength="8" placeholder="e.g. 15" value="' + esc(state.fundOther) + '"></div></div>' : '') +
-      (fundCents() ? '<p class="reg-note reg-hint"><strong>Thank you for your generous donation of ' + money(fundCents()) + '.</strong> It\'s added to your total today. Typed the wrong amount? Change it above, or email <a href="mailto:' + esc(CONTACT) + '">' + esc(CONTACT) + '</a> and we\'ll gladly sort it out.</p>' : '') +
+      (fundCents() ? '<p class="reg-note reg-hint"><strong>Thank you for your generous donation of ' + money(fundCents()) + '.</strong> It\'s added to your total today.</p>' : '') +
       '</div>';
   }
 
