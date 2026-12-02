@@ -135,7 +135,7 @@ begin
       end if;
     end if;
     if applied then
-      code_used := true; last_pct := d.percent; last_cents := d.amount_cents;
+      code_used := true; last_pct := coalesce(d.percent, 0); last_cents := coalesce(d.amount_cents, 0);
       update public.registrations set discount_code = d.code where id = reg.id;
     end if;
     amt  := round(c.price_cents * (100 - pct) / 100.0)::int;
