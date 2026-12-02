@@ -91,7 +91,7 @@
     course: null, step: 'details', errors: {}, busy: false, opener: null, notice: '',
     family: { province: 'BC' }, confirm: { email2: '' }, kidEdit: {}, familyBefore: null, child: {}, childPick: '', items: [], policy_ack: false, referred_by: '', referrer_email: '',
     plan: '', method: '', fund: 'none', fundOther: '', etransfer_from: '', householdPrior: false, householdKey: '',
-    code: '', codePercent: 0, codeCents: 0, codeNotice: '', codeError: '',
+    code: '', codePercent: 0, codeCents: 0, codeAll: false, codeNotice: '', codeError: '',
     result: null, bot: false,
     // Support needs and funding (payment step). Saved with the order; support@ contacts the family.
     support: false, supportTypes: [], supportNotes: '', fundingSource: '', olSchool: '', bestContact: ''
@@ -115,12 +115,12 @@
   function joinNames(list) { return list.length < 2 ? (list[0] || '') : list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1]; }
 
   // Prices with the family discount: the first course in a new household is full price, every other one is 10% off.
-  // A discount code applies to one course (whichever is larger, code or family; never both).
+  // A discount code applies to one course, or to every course when the code says so (whichever is larger, code or family; never both).
   function priced() {
     var used = false;
     return state.items.map(function (it, i) {
       var pct = state.householdPrior || i > 0 ? 10 : 0, c = find(it.course), p = c.price || PRICE, m = c.monthly || MONTHLY;
-      var byCode = !used && state.code && (state.codeCents || state.codePercent > pct), cents = 0;
+      var byCode = (state.codeAll || !used) && state.code && (state.codeCents || state.codePercent > pct), cents = 0;
       if (byCode) { used = true; if (state.codeCents) cents = state.codeCents; else pct = state.codePercent; }
       var full = Math.round(p * (100 - pct) / 100), monthly = Math.round(m * (100 - pct) / 100);
       if (cents) { full = Math.max(full - cents, 100); monthly = Math.max(monthly - Math.round(cents / MONTHS), 100); }   // $ coupon: on top of the family discount
@@ -181,7 +181,7 @@
     } catch (e) {}
   }
   function clearCart() {
-    state.items = []; state.code = ''; state.codePercent = 0; state.codeError = ''; state.plan = ''; state.method = ''; state.fund = 'none'; state.fundOther = ''; state.etransfer_from = '';
+    state.items = []; state.code = ''; state.codePercent = 0; state.codeCents = 0; state.codeAll = false; state.codeError = ''; state.plan = ''; state.method = ''; state.fund = 'none'; state.fundOther = ''; state.etransfer_from = '';
     state.support = false; state.supportTypes = []; state.supportNotes = ''; state.fundingSource = ''; state.olSchool = ''; state.bestContact = '';
     try { localStorage.removeItem(CART_KEY); } catch (e) {}
     renderBar();
@@ -230,8 +230,8 @@
       body: JSON.stringify({ p_code: code, p_email: state.family.email, p_phone: state.family.phone }) })
       .then(function (r) { if (!r.ok) throw new Error('code'); return r.json(); })
       .then(function (j) {
-        if (j.ok) { state.code = j.code; state.codePercent = j.percent || 0; state.codeCents = j.amount_cents || 0; state.codeNotice = j.notice || ''; state.codeError = ''; return true; }
-        state.code = ''; state.codePercent = 0;
+        if (j.ok) { state.code = j.code; state.codePercent = j.percent || 0; state.codeCents = j.amount_cents || 0; state.codeAll = !!j.all_courses && !(j.amount_cents > 0); state.codeNotice = j.notice || ''; state.codeError = ''; return true; }
+        state.code = ''; state.codePercent = 0; state.codeCents = 0; state.codeAll = false;
         state.codeError = j.reason === 'expired' ? 'This code has expired.' : j.reason === 'spent' ? 'This code has already been used.' : j.reason === 'used' ? 'This code is for a family\'s first registration, and your household has already registered.' : 'We don\'t recognize that code. Please check the spelling.';
         return false;
       });
@@ -245,7 +245,7 @@
   }
   function codeNote() { return state.code && state.codeNotice ? '<p class="reg-warn"><strong>NOTE:</strong> ' + esc(state.codeNotice) + '</p>' : ''; }
   function codeBox() {
-    if (state.code) return '<p class="reg-note reg-hint">Code <strong>' + esc(state.code) + '</strong> applied: ' + (state.codeCents ? money(state.codeCents) : state.codePercent + '%') + ' off one course. <button type="button" class="reg-link" data-code-remove>Remove</button></p>' + codeNote();
+    if (state.code) return '<p class="reg-note reg-hint">Code <strong>' + esc(state.code) + '</strong> applied: ' + (state.codeCents ? money(state.codeCents) : state.codePercent + '%') + ' off ' + (state.codeAll ? 'every course' : 'one course') + '. <button type="button" class="reg-link" data-code-remove>Remove</button></p>' + codeNote();
     return '<div class="reg-fields" style="grid-template-columns:1fr auto;align-items:end"><div><label for="reg-discount_code">Discount code</label><input id="reg-discount_code" name="discount_code" type="text" maxlength="40" autocomplete="off" autocapitalize="characters"' + (state.codeError ? ' aria-invalid="true"' : '') + '></div>' +
       '<button type="button" class="btn btn--outline" data-code-apply>Apply</button></div>' + (state.codeError ? '<span class="reg-err" role="alert">' + esc(state.codeError) + '</span>' : '');
   }
@@ -922,7 +922,7 @@
     if (e.target === overlay || e.target.closest('[data-close]')) { close(); return; }
     if (e.target.closest('[data-checkout]')) { checkout(); return; }
     if (e.target.closest('[data-code-apply]')) { applyCode(); return; }
-    if (e.target.closest('[data-code-remove]')) { state.code = ''; state.codePercent = 0; state.codeError = ''; render(); return; }
+    if (e.target.closest('[data-code-remove]')) { state.code = ''; state.codePercent = 0; state.codeCents = 0; state.codeAll = false; state.codeError = ''; render(); return; }
     var rm = e.target.closest('[data-remove]');
     if (rm) { state.items.splice(parseInt(rm.getAttribute('data-remove'), 10), 1); state.notice = ''; persist(); render(); return; }
     var ch = e.target.closest('[data-child]');
