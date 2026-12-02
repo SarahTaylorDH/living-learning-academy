@@ -115,16 +115,21 @@
   function joinNames(list) { return list.length < 2 ? (list[0] || '') : list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1]; }
 
   // Prices with the family discount: the first course in a new household is full price, every other one is 10% off.
-  // A discount code applies to one course, or to every course when the code says so (whichever is larger, code or family; never both).
+  // A discount code applies to one course, or to every course when the code says so. A course never gets two discounts: the bigger one (code or family) wins.
   function priced() {
     var used = false;
     return state.items.map(function (it, i) {
       var pct = state.householdPrior || i > 0 ? 10 : 0, c = find(it.course), p = c.price || PRICE, m = c.monthly || MONTHLY;
-      var byCode = (state.codeAll || !used) && state.code && (state.codeCents || state.codePercent > pct), cents = 0;
-      if (byCode) { used = true; if (state.codeCents) cents = state.codeCents; else pct = state.codePercent; }
+      var byCode = false, cents = 0;
+      if (state.code && (state.codeAll || !used)) {
+        // One discount per course, never two together: the code applies only where it beats the family discount.
+        if (state.codeCents) { if (state.codeCents > Math.round(p * pct / 100)) { byCode = true; cents = state.codeCents; pct = 0; } }
+        else if (state.codePercent > pct) { byCode = true; pct = state.codePercent; }
+      }
+      if (byCode) used = true;
       var full = Math.round(p * (100 - pct) / 100), monthly = Math.round(m * (100 - pct) / 100);
-      if (cents) { full = Math.max(full - cents, 100); monthly = Math.max(monthly - Math.round(cents / MONTHS), 100); }   // $ coupon: on top of the family discount
-      return { item: it, course: c, discount: pct > 0 && (!byCode || cents > 0), byCode: byCode, cents: cents, pct: pct, full: full, monthly: monthly };
+      if (cents) { full = Math.max(full - cents, 100); monthly = Math.max(monthly - Math.round(cents / MONTHS), 100); }
+      return { item: it, course: c, discount: pct > 0 && !byCode, byCode: byCode, cents: cents, pct: pct, full: full, monthly: monthly };
     });
   }
   function totals() {
@@ -146,6 +151,13 @@
     if (state.fund === 'other') { var c = fundOtherCents(); return c >= FUND_MIN && c <= FUND_MAX ? c : 0; }
     return 0;
   }
+  function fundOtherError() {
+    if (state.fund !== 'other' || !String(state.fundOther || '').trim()) return '';
+    var c = fundOtherCents();
+    if (c > FUND_MAX) return '$5,000 is the maximum donation the system accepts.';
+    if (c < FUND_MIN) return 'Please enter a gift of at least $5, or choose No thank you.';
+    return '';
+  }
   function fundBox() {
     return '<div class="reg-fund">' +
       '<p class="reg-label" style="margin:14px 0 4px">Help a child join (optional)</p>' +
@@ -158,7 +170,8 @@
       '</div>' +
       (state.fund === 'other' ? '<div class="reg-fields" style="grid-template-columns:1fr;margin-top:10px"><div><label for="reg-fund_other">Your gift amount ($)</label>' +
         '<input id="reg-fund_other" name="fund_other" type="text" inputmode="decimal" maxlength="8" placeholder="e.g. 15" value="' + esc(state.fundOther) + '"></div></div>' : '') +
-      (fundCents() ? '<p class="reg-note reg-hint"><strong>Thank you for your generous donation of ' + money(fundCents()) + '.</strong> It\'s added to your total today.</p>' : '') +
+      (fundOtherError() ? '<span class="reg-err" role="alert" style="display:block;margin-top:6px">' + fundOtherError() + '</span>' : '') +
+      (fundCents() ? '<p class="reg-note reg-hint"><strong>Thank you for your generous donation of ' + money(fundCents()) + '.</strong> Your gift helps a low-income child enroll in an LLA course. It\'s added to your total today and is not tax-deductible.</p>' : '') +
       '</div>';
   }
 
@@ -245,6 +258,7 @@
   }
   function codeNote() { return state.code && state.codeNotice ? '<p class="reg-warn"><strong>NOTE:</strong> ' + esc(state.codeNotice) + '</p>' : ''; }
   function codeBox() {
+    if (state.code && !priced().some(function (p) { return p.byCode; })) return '<p class="reg-note reg-hint">Code <strong>' + esc(state.code) + '</strong> isn\'t used: discounts can\'t be combined, and your family discount is better on each course. <button type="button" class="reg-link" data-code-remove>Remove</button></p>';
     if (state.code) return '<p class="reg-note reg-hint">Code <strong>' + esc(state.code) + '</strong> applied: ' + (state.codeCents ? money(state.codeCents) : state.codePercent + '%') + ' off ' + (state.codeAll ? 'every course' : 'one course') + '. <button type="button" class="reg-link" data-code-remove>Remove</button></p>' + codeNote();
     return '<div class="reg-fields" style="grid-template-columns:1fr auto;align-items:end"><div><label for="reg-discount_code">Discount code</label><input id="reg-discount_code" name="discount_code" type="text" maxlength="40" autocomplete="off" autocapitalize="characters"' + (state.codeError ? ' aria-invalid="true"' : '') + '></div>' +
       '<button type="button" class="btn btn--outline" data-code-apply>Apply</button></div>' + (state.codeError ? '<span class="reg-err" role="alert">' + esc(state.codeError) + '</span>' : '');
@@ -848,7 +862,7 @@
     }
     if (!isFunded && state.plan === 'full' && state.fund === 'other') {
       var oc = fundOtherCents();
-      if (oc < FUND_MIN || oc > FUND_MAX) { state.notice = 'Please enter a gift between $5 and $5,000, or choose No thank you.'; render('input[name="fund_other"]'); return; }
+      if (oc < FUND_MIN || oc > FUND_MAX) { state.notice = oc > FUND_MAX ? '$5,000 is the maximum donation the system accepts.' : 'Please enter a gift of at least $5, or choose No thank you.'; render('input[name="fund_other"]'); return; }
     }
     var list = priced();
     var summary = { kids: kids().map(function (k) { return k.first; }), count: list.length, total: totals().full + fundCents(), fund: fundCents(), support: state.support,
