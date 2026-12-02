@@ -1,0 +1,6 @@
+-- Confirmation email "Where" wording (already applied live by patching the live function).
+-- Funding families: address given after the intake call. Everyone else: emailed with the course outline one week before class.
+-- Live change: in lla_order_items_html, the p_address branch now returns:
+--   case when o.method = 'funding'
+--     then 'Langley, in the Walnut Grove area. The exact address will be given after your intake call.'
+--     else 'Langley, in the Walnut Grove area. The exact address will be emailed along with the course outline one week before class.' end
