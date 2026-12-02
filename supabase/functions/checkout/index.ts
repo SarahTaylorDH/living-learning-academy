@@ -187,7 +187,12 @@ Deno.serve(async (req) => {
             quantity: '1',
             base_price_money: { amount: i.amount_cents, currency: 'CAD' },
             note: i.family_discount ? '10% family discount included' : undefined,
-          })),
+          })).concat(order.fund_cents > 0 ? [{
+            name: 'Enrollment Fund gift (helps a low-income child enroll; not tax-deductible)',
+            quantity: '1',
+            base_price_money: { amount: order.fund_cents, currency: 'CAD' },
+            note: 'Optional gift added by the family',
+          }] : []),
         },
       };
     }

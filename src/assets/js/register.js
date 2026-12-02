@@ -90,7 +90,7 @@
   var state = {
     course: null, step: 'details', errors: {}, busy: false, opener: null, notice: '',
     family: { province: 'BC' }, confirm: { email2: '' }, kidEdit: {}, familyBefore: null, child: {}, childPick: '', items: [], policy_ack: false, referred_by: '', referrer_email: '',
-    plan: '', method: '', etransfer_from: '', householdPrior: false, householdKey: '',
+    plan: '', method: '', fund: 'none', fundOther: '', etransfer_from: '', householdPrior: false, householdKey: '',
     code: '', codePercent: 0, codeCents: 0, codeNotice: '', codeError: '',
     result: null, bot: false,
     // Support needs and funding (payment step). Saved with the order; support@ contacts the family.
@@ -133,6 +133,35 @@
     return t;
   }
 
+  // Enrollment Fund gift (cents): only when paying in full, never for funded families.
+  var FUND_MIN = 500, FUND_MAX = 500000;
+  function fundOtherCents() {
+    var v = parseFloat(String(state.fundOther || '').replace(/[^0-9.]/g, ''));
+    return isFinite(v) ? Math.round(v * 100) : 0;
+  }
+  function fundCents() {
+    if (funded() || state.plan !== 'full' || !state.method) return 0;
+    if (state.fund === '1000') return 1000;
+    if (state.fund === '2000') return 2000;
+    if (state.fund === 'other') { var c = fundOtherCents(); return c >= FUND_MIN && c <= FUND_MAX ? c : 0; }
+    return 0;
+  }
+  function fundBox() {
+    return '<div class="reg-fund">' +
+      '<p class="reg-label" style="margin:14px 0 4px">Help a child join (optional)</p>' +
+      '<p class="reg-note" style="margin:0 0 10px">Add a gift to our Enrollment Fund to help a low-income child enroll in an LLA course. Gifts are not tax-deductible. At the start of each term, LLA posts a tally of how many enrollments the fund has covered.</p>' +
+      '<div class="reg-seg">' +
+        seg('fund', 'none', 'No thank you', '') +
+        seg('fund', '1000', '$10', 'one child closer') +
+        seg('fund', '2000', '$20', 'twice the impact') +
+        seg('fund', 'other', 'Other', 'your amount') +
+      '</div>' +
+      (state.fund === 'other' ? '<div class="reg-fields" style="grid-template-columns:1fr;margin-top:10px"><div><label for="reg-fund_other">Your gift amount ($)</label>' +
+        '<input id="reg-fund_other" name="fund_other" type="text" inputmode="decimal" maxlength="8" placeholder="e.g. 15" value="' + esc(state.fundOther) + '"></div></div>' : '') +
+      (fundCents() ? '<p class="reg-note reg-hint"><strong>Thank you for your generous donation of ' + money(fundCents()) + '.</strong> It\'s added to your total today.</p>' : '') +
+      '</div>';
+  }
+
   // Saved on this device so a registration in progress survives leaving the page.
   function persist() {
     try {
@@ -152,7 +181,7 @@
     } catch (e) {}
   }
   function clearCart() {
-    state.items = []; state.code = ''; state.codePercent = 0; state.codeError = ''; state.plan = ''; state.method = ''; state.etransfer_from = '';
+    state.items = []; state.code = ''; state.codePercent = 0; state.codeError = ''; state.plan = ''; state.method = ''; state.fund = 'none'; state.fundOther = ''; state.etransfer_from = '';
     state.support = false; state.supportTypes = []; state.supportNotes = ''; state.fundingSource = ''; state.olSchool = ''; state.bestContact = '';
     try { localStorage.removeItem(CART_KEY); } catch (e) {}
     renderBar();
@@ -592,7 +621,9 @@
               seg('method', 'etransfer', 'e-Transfer', '<span class="reg-pill">Preferred · No fees</span>') +
               seg('method', 'card', 'Debit or credit card', 'through Square') +
             '</div>' +
-            (state.method === 'etransfer' ? '<p class="reg-note reg-hint">Preferred: there are no card fees, so more of your payment goes to your child\'s learning.</p>' : '')
+            (state.method === 'etransfer' ? '<p class="reg-note reg-hint">Preferred: there are no card fees, so more of your payment goes to your child\'s learning.</p>' : '') +
+            (state.method ? fundBox() : '') +
+            (fundCents() ? '<p class="reg-note reg-hint"><strong>Total today: ' + money(t.full + fundCents()) + '</strong> (' + money(t.full) + ' for the full term + ' + money(fundCents()) + ' Enrollment Fund gift)</p>' : '')
           : '') +
       '</div>') +
       action +
@@ -815,8 +846,12 @@
       state.etransfer_from = ef ? ef.value.trim() : state.family.email;
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(state.etransfer_from)) { state.errors.etransfer_from = 'Please enter the email you\'ll send the e-Transfer from.'; render('input[name="etransfer_from"]'); return; }
     }
+    if (!isFunded && state.plan === 'full' && state.fund === 'other') {
+      var oc = fundOtherCents();
+      if (oc < FUND_MIN || oc > FUND_MAX) { state.notice = 'Please enter a gift between $5 and $5,000, or choose No thank you.'; render('input[name="fund_other"]'); return; }
+    }
     var list = priced();
-    var summary = { kids: kids().map(function (k) { return k.first; }), count: list.length, total: totals().full, support: state.support,
+    var summary = { kids: kids().map(function (k) { return k.first; }), count: list.length, total: totals().full + fundCents(), fund: fundCents(), support: state.support,
       discount: list.some(function (p) { return p.discount; }), to: ETRANSFER_EMAIL,
       message: list.map(function (p) { return (p.course.ref || p.course.name) + ' ' + p.item.child.first; }).join(', ') };
     if (state.bot) { state.result = summary; clearCart(); state.step = isFunded ? 'support' : state.method === 'card' ? 'paid' : 'thanks'; render(); return; }
@@ -826,7 +861,7 @@
     }
     var f = state.family;
     var body = {
-      method: isFunded ? 'funding' : state.method, plan: isFunded ? 'full' : state.plan, policy_ack: true, source: location.pathname.slice(0, 40),
+      method: isFunded ? 'funding' : state.method, plan: isFunded ? 'full' : state.plan, fund_cents: isFunded ? 0 : fundCents(), policy_ack: true, source: location.pathname.slice(0, 40),
       support: state.support ? { needs: true, types: state.supportTypes, funding_source: state.fundingSource, ol_school: state.fundingSource === 'ol-school' ? state.olSchool : '',
         notes: state.supportNotes, best_contact: state.bestContact } : { needs: false },
       referred_by: state.referred_by, referrer_email: state.referrer_email, discount_code: priced().some(function (p) { return p.byCode; }) ? state.code : '', etransfer_from: !isFunded && state.method === 'etransfer' ? state.etransfer_from : '',
@@ -915,6 +950,14 @@
       var keep = overlay.scrollTop;
       render('input[name="' + r.name + '"]' + (r.name === 'support' ? '' : ':checked'));
       overlay.scrollTop = keep;
+      return;
+    }
+    if (r.name === 'fund' || r.name === 'fund_other') {
+      readSupport();
+      if (r.name === 'fund') state.fund = r.value; else state.fundOther = r.value.trim();
+      var kp = overlay.scrollTop;
+      render(r.name === 'fund' ? (r.value === 'other' ? 'input[name="fund_other"]' : 'input[name="fund"]:checked') : '');
+      overlay.scrollTop = kp;
       return;
     }
     if (r.type !== 'radio' || (r.name !== 'plan' && r.name !== 'method')) return;
