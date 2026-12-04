@@ -89,7 +89,7 @@
   // family: parent details (entered once). items: [{ course: slug, child: {first, last, age, gender} }].
   var state = {
     course: null, step: 'details', errors: {}, busy: false, opener: null, notice: '',
-    family: { province: 'BC' }, confirm: { email2: '' }, kidEdit: {}, familyBefore: null, child: {}, childPick: '', items: [], policy_ack: false, referred_by: '', referrer_email: '',
+    family: { province: 'BC' }, confirm: { email2: '' }, kidEdit: {}, familyBefore: null, child: {}, childPick: '', items: [], policy_ack: false, autopay_ack: 0, referred_by: '', referrer_email: '',
     plan: '', method: '', fund: 'none', fundOther: '', etransfer_from: '', householdPrior: false, householdKey: '',
     code: '', codePercent: 0, codeCents: 0, codeAll: false, codeNotice: '', codeError: '',
     result: null, bot: false,
@@ -158,6 +158,13 @@
     if (c < FUND_MIN) return 'Please enter a gift of at least $5, or choose No thank you.';
     return '';
   }
+  // Monthly plan: the family must agree to the automatic second charge. The box is tied to the amount shown,
+  // so if the cart changes they agree again. The wording is saved with the order as the consent record.
+  function autopayText(t) {
+    return 'I authorize Living Learning Academy to charge my card ' + money(t.monthly) + ' today and ' + money(t.monthly) + ' each month after, for ' + MONTHS + ' payments in total (' + money(t.monthly * MONTHS) + '). Payments stop automatically after the last one.';
+  }
+  function autopayOk(t) { return state.autopay_ack > 0 && state.autopay_ack === t.monthly; }
+
   function fundBox() {
     return '<div class="reg-fund">' +
       '<p class="reg-label" style="margin:14px 0 4px">Help a child join (optional)</p>' +
@@ -194,7 +201,7 @@
     } catch (e) {}
   }
   function clearCart() {
-    state.items = []; state.code = ''; state.codePercent = 0; state.codeCents = 0; state.codeAll = false; state.codeError = ''; state.plan = ''; state.method = ''; state.fund = 'none'; state.fundOther = ''; state.etransfer_from = '';
+    state.items = []; state.code = ''; state.codePercent = 0; state.codeCents = 0; state.codeAll = false; state.codeError = ''; state.plan = ''; state.method = ''; state.fund = 'none'; state.fundOther = ''; state.etransfer_from = ''; state.autopay_ack = 0;
     state.support = false; state.supportTypes = []; state.supportNotes = ''; state.fundingSource = ''; state.olSchool = ''; state.bestContact = '';
     try { localStorage.removeItem(CART_KEY); } catch (e) {}
     renderBar();
@@ -628,7 +635,10 @@
           seg('plan', 'full', 'Pay in full', 'one payment') +
         '</div>' +
         codeNote() +
-        (state.plan === 'monthly' ? '<p class="reg-note reg-hint">' + money(t.monthly) + ' today and ' + money(t.monthly) + ' one month later, charged to the same card. Then it ends automatically.</p>' : '') +
+        (state.plan === 'monthly' ? '<p class="reg-note reg-hint">' + money(t.monthly) + ' today and ' + money(t.monthly) + ' one month later, charged automatically to the same card. Then it stops on its own: there is no third charge.</p>' +
+          '<p class="reg-note">Use any credit card, or a Visa Debit or Mastercard Debit card. Square saves your card securely for the second payment; LLA never sees or stores your card number. Want to pay your second month another way, like e-Transfer? Email <a href="mailto:' + esc(CONTACT) + '">' + esc(CONTACT) + '</a> at least 3 days before it\'s due.</p>' +
+          '<label class="reg-check"><input type="checkbox" name="autopay_ack"' + (autopayOk(t) ? ' checked' : '') + (state.errors.autopay_ack ? ' aria-invalid="true"' : '') + '> <span>' + autopayText(t) + '</span></label>' +
+          (state.errors.autopay_ack ? '<span class="reg-err" role="alert">' + esc(state.errors.autopay_ack) + '</span>' : '') : '') +
         (state.plan === 'full' ? '<p class="reg-note reg-hint">One payment of ' + money(t.full) + ' for the full term' + (priced().some(function (p) { return p.byCode; }) ? ', including your discount code' : '') + '.</p>' +
             '<p class="reg-label" style="margin:6px 0 10px">Pay by</p>' +
             '<div class="reg-seg">' +
@@ -864,6 +874,9 @@
       var oc = fundOtherCents();
       if (oc < FUND_MIN || oc > FUND_MAX) { state.notice = oc > FUND_MAX ? '$5,000 is the maximum donation the system accepts.' : 'Please enter a gift of at least $5, or choose No thank you.'; render('input[name="fund_other"]'); return; }
     }
+    if (!isFunded && state.plan === 'monthly' && !autopayOk(totals())) {
+      state.errors.autopay_ack = 'Please check the box to agree to the automatic monthly payment.'; render('input[name="autopay_ack"]'); return;
+    }
     var list = priced();
     var summary = { kids: kids().map(function (k) { return k.first; }), count: list.length, total: totals().full + fundCents(), fund: fundCents(), support: state.support,
       discount: list.some(function (p) { return p.discount; }), to: ETRANSFER_EMAIL,
@@ -875,7 +888,8 @@
     }
     var f = state.family;
     var body = {
-      method: isFunded ? 'funding' : state.method, plan: isFunded ? 'full' : state.plan, fund_cents: isFunded ? 0 : fundCents(), policy_ack: true, source: location.pathname.slice(0, 40),
+      method: isFunded ? 'funding' : state.method, plan: isFunded ? 'full' : state.plan, fund_cents: isFunded ? 0 : fundCents(), policy_ack: true,
+      autopay_ack: !isFunded && state.plan === 'monthly', autopay_ack_text: !isFunded && state.plan === 'monthly' ? autopayText(totals()) : '', source: location.pathname.slice(0, 40),
       support: state.support ? { needs: true, types: state.supportTypes, funding_source: state.fundingSource, ol_school: state.fundingSource === 'ol-school' ? state.olSchool : '',
         notes: state.supportNotes, best_contact: state.bestContact } : { needs: false },
       referred_by: state.referred_by, referrer_email: state.referrer_email, discount_code: priced().some(function (p) { return p.byCode; }) ? state.code : '', etransfer_from: !isFunded && state.method === 'etransfer' ? state.etransfer_from : '',
@@ -972,6 +986,15 @@
       var kp = overlay.scrollTop;
       render(r.name === 'fund' ? (r.value === 'other' ? 'input[name="fund_other"]' : 'input[name="fund"]:checked') : '');
       overlay.scrollTop = kp;
+      return;
+    }
+    if (r.name === 'autopay_ack') {
+      readSupport();
+      state.autopay_ack = r.checked ? totals().monthly : 0;
+      delete state.errors.autopay_ack;
+      var ka = overlay.scrollTop;
+      render('input[name="autopay_ack"]');
+      overlay.scrollTop = ka;
       return;
     }
     if (r.type !== 'radio' || (r.name !== 'plan' && r.name !== 'method')) return;
