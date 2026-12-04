@@ -339,8 +339,8 @@
         '<p><strong>Where:</strong> ' + esc(placeOf(c)) + '</p>' +
         (spotsText(c, '') ? '<p>' + spotsText(c, '') + '</p>' : '') +
       '</div>' +
-      '<div class="reg-foot"><div class="reg-cost"><p><span class="reg-price" style="font-size:30px">' + money(MONTHLY) + '<small> per month</small></span></p><p class="reg-price__note">This course runs ' + MONTHS + ' months (8 weeks). Pay ' + money(MONTHLY) + ' a month or in full.</p>' +
-        '<p class="reg-note">Pay monthly, or pay in full</p>' +
+      '<div class="reg-foot"><div class="reg-cost"><p><span class="reg-price" style="font-size:30px">' + money(MONTHLY) + '<small> per month</small></span></p><p class="reg-price__note">This course runs ' + MONTHS + ' months (8 weeks).</p>' +
+        '<p class="reg-note">Pay monthly or in full</p>' +
         '<p class="reg-note">OL school, Autism and other funding accepted</p>' +
         '<p class="reg-note"><strong>Family discount:</strong> 10% off each additional course in your household</p></div>' +
       (isFull(c)
