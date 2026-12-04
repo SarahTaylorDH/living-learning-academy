@@ -636,7 +636,7 @@
         '</div>' +
         codeNote() +
         (state.plan === 'monthly' ? '<p class="reg-note reg-hint">' + money(t.monthly) + ' today and ' + money(t.monthly) + ' one month later, charged automatically to the same card. Then it stops on its own: there is no third charge.</p>' +
-          '<p class="reg-note">Use any credit card, or a Visa Debit or Mastercard Debit card. Square saves your card securely for the second payment; LLA never sees or stores your card number. Want to pay your second month another way, like e-Transfer? Email <a href="mailto:' + esc(CONTACT) + '">' + esc(CONTACT) + '</a> at least 3 days before it\'s due.</p>' +
+          '<p class="reg-note">Use any credit card, or a Visa Debit or Mastercard Debit card. Square saves your card securely for the second payment; LLA never sees or stores your card number.</p>' +
           '<label class="reg-check"><input type="checkbox" name="autopay_ack"' + (autopayOk(t) ? ' checked' : '') + (state.errors.autopay_ack ? ' aria-invalid="true"' : '') + '> <span>' + autopayText(t) + '</span></label>' +
           (state.errors.autopay_ack ? '<span class="reg-err" role="alert">' + esc(state.errors.autopay_ack) + '</span>' : '') : '') +
         (state.plan === 'full' ? '<p class="reg-note reg-hint">One payment of ' + money(t.full) + ' for the full term' + (priced().some(function (p) { return p.byCode; }) ? ', including your discount code' : '') + '.</p>' +
