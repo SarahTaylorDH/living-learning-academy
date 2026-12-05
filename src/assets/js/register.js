@@ -472,7 +472,8 @@
               '<div class="reg-cart__price">' + money(p.monthly) + '<small>/month</small>' + (p.byCode ? '<em>' + (p.cents ? money(p.cents) + ' off course with code' : p.pct + '% off with code') + (p.discount ? ' + 10% family discount' : '') + '</em>' : p.discount ? '<em>10% family discount</em>' : '') + '</div>' +
               '<button type="button" class="reg-cart__x" data-remove="' + i + '" aria-label="Remove ' + esc(p.course.name + ' for ' + p.item.child.first) + '">×</button></li>';
           }).join('') + '</ul>' +
-          '<p class="reg-cart__total"><span>Total</span><strong>' + money(t.monthly) + '<small>/month for ' + MONTHS + ' months</small></strong></p>' +
+          '<p class="reg-cart__total"><span>Total</span><strong>' + money(t.monthly) + '<small> per month</small></strong></p>' +
+          '<p class="reg-note reg-cart__sub">Each course is 8 weeks (' + MONTHS + ' monthly payments)</p>' +
           (anyDisc ? '<p class="reg-note reg-hint">Your family discount is included: 10% off ' + (state.householdPrior ? 'every course, since your household already registered this term.' : 'each additional course.') + '</p>' : '<p class="reg-note">Adding another course for any child in your household? It\'s 10% off.</p>')
         : '<p>Your registration is empty.</p>') +
       (list.length ? codeBox() : '') +
@@ -584,6 +585,7 @@
     var e = state.errors;
     var html = '<div class="reg-support">' +
       '<label class="reg-check"><input type="checkbox" name="support"' + (state.support ? ' checked' : '') + '> <span><strong>My child has a disability or additional support needs.</strong> Help us plan for them.</span></label>' +
+      '<p class="reg-note reg-hint" style="margin:0 0 0 30px"><strong>Using OL school, Autism or other funding?</strong> Tick this box and we\'ll help you get it in place.</p>' +
       '<p class="reg-note" style="margin:0 0 0 30px">Allergies or medical needs only? No need to tick this. We\'ll ask about those on the child information form after you register.</p>';
     if (!state.support) return html + '</div>';
     return html +
@@ -628,12 +630,12 @@
     }
     return '<div class="reg-body">' +
       (state.notice ? '<p class="reg-warn">' + state.notice + '</p>' : '') +
-      supportBox() +
       (funded() ? '' : '<div class="reg-paybox">' +
-        '<div class="reg-seg">' +
-          seg('plan', 'monthly', 'Pay monthly', money(t.monthly) + '/month for ' + MONTHS + ' months') +
+        '<div class="reg-seg reg-seg--plan">' +
           seg('plan', 'full', 'Pay in full', 'one payment') +
+          seg('plan', 'monthly', 'Pay monthly (' + MONTHS + ' payments)', money(t.monthly) + ' per month · each course is 8 weeks') +
         '</div>' +
+        '<p class="reg-bundle"><strong>Bundle &amp; save:</strong> every family gets 10% off each course after the first one. <button type="button" class="reg-link" data-go="pick">Add another course <span aria-hidden="true">→</span></button></p>' +
         codeNote() +
         (state.plan === 'monthly' ? '<p class="reg-note reg-hint">' + money(t.monthly) + ' today and ' + money(t.monthly) + ' one month later, charged automatically to the same card. Then it stops on its own: there is no third charge.</p>' +
           '<p class="reg-note">Use any credit card, or a Visa Debit or Mastercard Debit card. Square saves your card securely for the second payment; LLA never sees or stores your card number.</p>' +
@@ -650,6 +652,7 @@
             (fundCents() ? '<p class="reg-note reg-hint"><strong>Total today: ' + money(t.full + fundCents()) + '</strong> (' + money(t.full) + ' for the full term + ' + money(fundCents()) + ' Enrollment Fund gift)</p>' : '')
           : '') +
       '</div>') +
+      supportBox() +
       action +
       '<p class="reg-note reg-fine">By registering, you agree to our <a href="/terms/#registration" target="_blank" rel="noopener">Registration Terms</a> and <a href="/privacy/" target="_blank" rel="noopener">Privacy Policy</a>.</p>' +
       '<div class="reg-foot"><button type="button" class="reg-link" data-go="cart">← Back</button></div>' +
