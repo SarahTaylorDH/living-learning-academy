@@ -93,7 +93,8 @@
     plan: '', method: '', fund: 'none', fundOther: '', etransfer_from: '', householdPrior: false, householdKey: '',
     code: '', codePercent: 0, codeCents: 0, codeAll: false, codeNotice: '', codeError: '',
     result: null, bot: false,
-    // Support needs and funding (payment step). Saved with the order; support@ contacts the family.
+    // Support needs (asked per child on the child form) and funding ("Have funding" on the payment step).
+    // Saved with the order; support@ contacts the family.
     support: false, supportTypes: [], supportNotes: '', fundingSource: '', olSchool: '', bestContact: ''
   };
   var openedAt = Date.now();
@@ -186,7 +187,8 @@
   function persist() {
     try {
       localStorage.setItem(CART_KEY, JSON.stringify({ term: TERM, family: state.family, items: state.items,
-        policy_ack: state.policy_ack, referred_by: state.referred_by, referrer_email: state.referrer_email, householdPrior: state.householdPrior, householdKey: state.householdKey }));
+        policy_ack: state.policy_ack, referred_by: state.referred_by, referrer_email: state.referrer_email, householdPrior: state.householdPrior, householdKey: state.householdKey,
+        bestContact: state.bestContact }));
     } catch (e) {}
     renderBar();
   }
@@ -198,6 +200,7 @@
       state.items = (s.items || []).filter(function (it) { return find(it.course); });
       state.policy_ack = !!s.policy_ack; state.referred_by = s.referred_by || ''; state.referrer_email = s.referrer_email || '';
       state.householdPrior = !!s.householdPrior; state.householdKey = s.householdKey || '';
+      state.bestContact = s.bestContact || '';
     } catch (e) {}
   }
   function clearCart() {
@@ -298,7 +301,7 @@
           '<span class="reg-card__blurb">' + esc(c.blurb) + '</span>' +
           '<span class="reg-learn">' + c.learn.map(function (l) { return '<span>' + esc(l) + '</span>'; }).join('') + '</span>' +
           '<span class="reg-mentor"><span class="reg-mentor__label">Your Mentor</span><span class="reg-mentor__name">' + esc(c.mentor) + '</span><span class="reg-mentor__creds">' + esc(c.creds) + '</span></span>' +
-          '<span class="reg-card__foot"><span class="reg-price">' + money(c.monthly || MONTHLY) + '<small> per month</small><small class="reg-price__alt">Course runs ' + MONTHS + ' months &middot; ' + money(c.price || PRICE) + ' total</small><small class="reg-price__alt">OL school, Autism and other funding accepted</small></span><span class="btn btn--gold">' + (isFull(c) ? 'Full · Join Waitlist' : 'Details &amp; Register') + ' <span aria-hidden="true">→</span></span></span>' +
+          '<span class="reg-card__foot"><span class="reg-price">' + money(c.monthly || MONTHLY) + '<small> per month</small><small class="reg-price__alt">Course runs ' + MONTHS + ' months &middot; ' + money(c.price || PRICE) + ' total</small><small class="reg-price__alt">OL School, IEP, ASD and other funding accepted</small></span><span class="btn btn--gold">' + (isFull(c) ? 'Full · Join Waitlist' : 'Details &amp; Register') + ' <span aria-hidden="true">→</span></span></span>' +
           '</button></li>';
       }).join('');
       Array.prototype.forEach.call(cards.querySelectorAll('[data-course-card]'), function (li) { li.remove(); });
@@ -348,7 +351,7 @@
       '</div>' +
       '<div class="reg-foot"><div class="reg-cost"><p><span class="reg-price" style="font-size:30px">' + money(MONTHLY) + '<small> per month</small></span></p><p class="reg-price__note">This course runs ' + MONTHS + ' months (8 weeks).</p>' +
         '<p class="reg-note">Pay monthly or in full</p>' +
-        '<p class="reg-note">OL school, Autism and other funding accepted</p>' +
+        '<p class="reg-note">OL School, IEP, ASD and other funding accepted</p>' +
         '<p class="reg-note"><strong>Family discount:</strong> 10% off each additional course in your household</p></div>' +
       (isFull(c)
         ? '<a class="btn btn--gold" href="/join/">Full · Join the Waitlist <span aria-hidden="true">→</span></a></div>'
@@ -443,7 +446,7 @@
               '<div style="display:flex;gap:22px">' + gender('male', 'Male') + gender('female', 'Female') + '</div>' +
               (gErr ? '<span class="reg-err">' + esc(gErr) + '</span>' : '') +
             '</fieldset>' +
-          '</div>'
+          '</div>' + childSupportBox()
         : '') +
       (state.items.length ? '' :
         '<div><p class="reg-label">Who referred you? <span style="font-weight:400">(optional)</span></p><div class="reg-fields">' +
@@ -552,7 +555,8 @@
   function applyEdit(list, ed) {
     var map = {};
     list.forEach(function (k, i) {
-      map[(k.first + '|' + k.last).toLowerCase()] = { first: ed['kid' + i + '_first'], last: ed['kid' + i + '_last'], age: parseInt(ed['kid' + i + '_age'], 10), gender: ed['kid' + i + '_gender'] };
+      map[(k.first + '|' + k.last).toLowerCase()] = { first: ed['kid' + i + '_first'], last: ed['kid' + i + '_last'], age: parseInt(ed['kid' + i + '_age'], 10), gender: ed['kid' + i + '_gender'],
+        support: !!k.support, supportNotes: k.supportNotes || '' };   // support answers stay with the child
     });
     state.items.forEach(function (it) { it.child = map[(it.child.first + '|' + it.child.last).toLowerCase()]; });
     state.familyBefore = null; state.etransfer_from = '';
@@ -575,40 +579,46 @@
     return '<label class="reg-seg__opt' + (on ? ' is-on' : '') + '"><input type="radio" name="' + name + '" value="' + v + '"' + (on ? ' checked' : '') + '><span><b>' + title + '</b><small>' + sub + '</small></span></label>';
   }
 
-  // Support needs and funding: a short section at the top of the payment step.
-  var FUNDING = [['self-pay', 'I\'ll pay myself', 'by card or e-Transfer, below'], ['ol-school', 'OL school learning funds', 'online learning school'],
-    ['autism-funding', 'Autism Funding', 'BC government funding'], ['other', 'Other funding', '']];
-  var SUPPORT_TYPES = [['autism', 'Autism (ASD)'], ['adhd', 'ADHD or attention'], ['learning', 'Learning disability'], ['developmental', 'Developmental or intellectual disability'],
-    ['physical', 'Physical disability or mobility'], ['sensory-communication', 'Hearing, vision or communication'], ['behavioural-emotional', 'Behavioural, social or emotional'], ['other', 'Other']];
-  function funded() { return state.support && state.fundingSource && state.fundingSource !== 'self-pay'; }
-  function supportBox() {
+  // Support needs: asked for each child on the child form. Funding: "Have funding" on the payment step, open to every family.
+  var FUNDING = [['ol-school', 'OL School', ''], ['iep', 'IEP', ''], ['autism-funding', 'ASD', ''], ['other', 'Other', '']];
+  function funded() { return state.plan === 'funding'; }
+  function supportKids() { return kids().filter(function (k) { return k.support; }); }
+  function fundingLabel(v) { var f = FUNDING.filter(function (x) { return x[0] === v; })[0]; return f ? f[1] + ' funding' : 'funding'; }
+  function bestContactField() {
     var e = state.errors;
+    return '<div><label for="reg-best_contact">Best way and time to reach you</label>' +
+      '<input id="reg-best_contact" name="best_contact" type="text" maxlength="200" placeholder="e.g. Text, weekday evenings" value="' + esc(state.bestContact) + '"' + (e.best_contact ? ' aria-invalid="true"' : '') + '>' +
+      (e.best_contact ? '<span class="reg-err" role="alert">' + esc(e.best_contact) + '</span>' : '<span class="reg-note" style="display:block;margin-top:6px">Phone, text or email, and the days and times that work best.</span>') + '</div>';
+  }
+  // Child form: the support needs question, at the bottom of the child's details.
+  function childSupportBox() {
+    var e = state.errors, ch = state.child;
     var html = '<div class="reg-support">' +
-      '<label class="reg-check"><input type="checkbox" name="support"' + (state.support ? ' checked' : '') + '> <span><strong>My child has a disability or additional support needs.</strong> Help us plan for them.</span></label>' +
-      '<p class="reg-note reg-hint" style="margin:0 0 0 30px"><strong>Using OL school, Autism or other funding?</strong> Tick this box and we\'ll help you get it in place.</p>' +
+      '<label class="reg-check"><input type="checkbox" name="child_support"' + (ch.child_support ? ' checked' : '') + '> <span><strong>My child has a disability or additional support needs.</strong> Help us plan for them.</span></label>' +
       '<p class="reg-note" style="margin:0 0 0 30px">Allergies or medical needs only? No need to tick this. We\'ll ask about those on the child information form after you register.</p>';
-    if (!state.support) return html + '</div>';
+    if (!ch.child_support) return html + '</div>';
     return html +
+      '<p class="reg-label" style="margin:8px 0 0">Help us understand your child\'s needs</p>' +
       '<p class="reg-note">Students with disabilities and additional support needs are welcome at LLA. A few quick questions help us plan the right support and, if you\'re using funding, help you get it in place. Your answers are private.</p>' +
-      '<p class="reg-label" style="margin:8px 0 10px">What type of support need? <span style="font-weight:400">(choose all that apply)</span></p>' +
-      '<div class="reg-types">' + SUPPORT_TYPES.map(function (t) {
-        return '<label class="reg-check"><input type="checkbox" name="support_type" value="' + t[0] + '"' + (state.supportTypes.indexOf(t[0]) >= 0 ? ' checked' : '') + (e.support_type ? ' aria-invalid="true"' : '') + '> <span>' + t[1] + '</span></label>';
-      }).join('') + '</div>' +
-      (e.support_type ? '<span class="reg-err" role="alert">' + esc(e.support_type) + '</span>' : '') +
       '<div class="reg-fields" style="grid-template-columns:1fr;margin-top:8px">' +
-        '<div><label for="reg-support_notes">In a few words, what helps your child do well in a group? <span style="font-weight:400">(optional)</span></label>' +
-          '<textarea id="reg-support_notes" name="support_notes" rows="3" maxlength="600">' + esc(state.supportNotes) + '</textarea>' +
-          '<span class="reg-note" style="display:block;margin-top:6px">No medical details needed here. We\'ll talk about the rest by phone.</span></div>' +
+        '<div><label for="reg-child_support_notes">Tell us about your child\'s needs</label>' +
+          '<textarea id="reg-child_support_notes" name="child_support_notes" rows="4" maxlength="400"' + (e.child_support_notes ? ' aria-invalid="true"' : '') + '>' + esc(ch.child_support_notes || '') + '</textarea>' +
+          (e.child_support_notes ? '<span class="reg-err" role="alert">' + esc(e.child_support_notes) + '</span>' : '<span class="reg-note" style="display:block;margin-top:6px">In your own words, tell us what your child\'s condition(s) are and what helps your child do well in a group and independently. Medical details are not needed here. A member of our support team will discuss your child\'s needs with you by phone.</span>') + '</div>' +
+        bestContactField() +
       '</div>' +
-      '<p class="reg-label" style="margin:12px 0 10px">How are you planning to pay?</p>' +
+      '<p class="reg-note reg-hint">A support worker will call you to help plan any extra support your child may need, such as an additional support worker in class.</p>' +
+      '</div>';
+  }
+  // Payment step: "Have funding" chosen.
+  function fundingBox() {
+    var e = state.errors;
+    return '<p class="reg-label" style="margin:6px 0 10px">Which funding?</p>' +
       '<div class="reg-seg reg-seg--stack">' + FUNDING.map(function (f) { return seg('fundingSource', f[0], f[1], f[2]); }).join('') + '</div>' +
       (e.fundingSource ? '<span class="reg-err" role="alert">' + esc(e.fundingSource) + '</span>' : '') +
       '<div class="reg-fields" style="grid-template-columns:1fr;margin-top:12px">' +
-        (state.fundingSource === 'ol-school' ? '<div><label for="reg-ol_school">OL school name <span style="font-weight:400">(optional)</span></label><input id="reg-ol_school" name="ol_school" type="text" maxlength="120" value="' + esc(state.olSchool) + '"></div>' : '') +
-        '<div><label for="reg-best_contact">Best way and time to reach you</label>' +
-          '<input id="reg-best_contact" name="best_contact" type="text" maxlength="200" placeholder="e.g. Text, weekday evenings" value="' + esc(state.bestContact) + '"' + (e.best_contact ? ' aria-invalid="true"' : '') + '>' +
-          (e.best_contact ? '<span class="reg-err" role="alert">' + esc(e.best_contact) + '</span>' : '<span class="reg-note" style="display:block;margin-top:6px">Phone, text or email, and the days and times that work best.</span>') + '</div>' +
-      '</div></div>';
+        (state.fundingSource === 'ol-school' ? '<div><label for="reg-ol_school">OL School name <span style="font-weight:400">(optional)</span></label><input id="reg-ol_school" name="ol_school" type="text" maxlength="120" value="' + esc(state.olSchool) + '"></div>' : '') +
+        bestContactField() +
+      '</div>';
   }
 
   function viewPay() {
@@ -617,7 +627,8 @@
     var action = '';
     if (funded()) {
       action = '<button type="button" class="btn btn--gold" data-checkout' + busy + '>' + (state.busy ? 'Saving…' : 'Submit &amp; Hold My Spot' + (n === 1 ? '' : 's') + ' <span aria-hidden="true">→</span>') + '</button>' +
-        '<p class="reg-note">No payment today. ' + (n === 1 ? 'Your spot is' : 'Your spots are') + ' held while our support team contacts you about support and funding.</p>';
+        '<p class="reg-note">No payment today. ' + (n === 1 ? 'Your spot is' : 'Your spots are') + ' held while our support team contacts you about support and funding.</p>' +
+        '<p class="reg-note">If we attempt to reach you and don\'t hear back within 48 hours of our call, we will release your ' + (n === 1 ? 'spot' : 'spots') + '. You can always email <a href="mailto:support@livinglearningacademy.com">support@livinglearningacademy.com</a> to set up a call and rejoin if spots are still available.</p>';
     } else if (state.plan && state.method === 'card') {
       action = '<button type="button" class="btn btn--gold" data-checkout' + busy + '>' + (state.busy ? 'Opening secure checkout…' : 'Continue to Secure Checkout <span aria-hidden="true">→</span>') + '</button>' +
         '<p class="reg-note">Pay by debit or credit card through Square\'s secure checkout.</p>';
@@ -630,10 +641,11 @@
     }
     return '<div class="reg-body">' +
       (state.notice ? '<p class="reg-warn">' + state.notice + '</p>' : '') +
-      (funded() ? '' : '<div class="reg-paybox">' +
+      '<div class="reg-paybox">' +
         '<div class="reg-seg reg-seg--plan">' +
           seg('plan', 'full', 'Pay in full', 'one payment') +
           seg('plan', 'monthly', 'Pay monthly (' + MONTHS + ' payments)', money(t.monthly) + ' per month · each course is 8 weeks') +
+          seg('plan', 'funding', 'Have funding', 'OL School, IEP, ASD or other') +
         '</div>' +
         '<p class="reg-bundle"><strong>Bundle &amp; save:</strong> every family gets 10% off each course after the first one. <button type="button" class="reg-link" data-go="pick">Add another course <span aria-hidden="true">→</span></button></p>' +
         codeNote() +
@@ -651,8 +663,8 @@
             (state.method ? fundBox() : '') +
             (fundCents() ? '<p class="reg-note reg-hint"><strong>Total today: ' + money(t.full + fundCents()) + '</strong> (' + money(t.full) + ' for the full term + ' + money(fundCents()) + ' Enrollment Fund gift)</p>' : '')
           : '') +
-      '</div>') +
-      supportBox() +
+        (funded() ? fundingBox() : '') +
+      '</div>' +
       action +
       '<p class="reg-note reg-fine">By registering, you agree to our <a href="/terms/#registration" target="_blank" rel="noopener">Registration Terms</a> and <a href="/privacy/" target="_blank" rel="noopener">Privacy Policy</a>.</p>' +
       '<div class="reg-foot"><button type="button" class="reg-link" data-go="cart">← Back</button></div>' +
@@ -706,9 +718,11 @@
     return '<div class="reg-body">' +
       '<div class="reg-thanks"><p class="eyebrow" style="margin:0 0 8px">Thank You</p>' +
         '<h3>We\'ve received ' + (names ? esc(names) + '\'s registration' : 'your registration') + '!</h3>' +
-        '<p style="color:var(--muted)">Because you told us your child has a disability or additional support needs, someone from our support team will contact you at the time you chose to talk about what helps your child do well, whether a support worker would help, your child\'s IEP goals if they have one, and the next steps for funding.</p></div>' +
+        (r.support
+          ? '<p style="color:var(--muted)">Because you told us your child has a disability or additional support needs, someone from our support team will contact you at the time you chose to talk about what helps your child do well, whether a support worker would help, your child\'s IEP goals if they have one, and the next steps for funding.</p></div>'
+          : '<p style="color:var(--muted)">Because you\'re using ' + esc(r.fundingLabel || 'funding') + ', someone from our support team will contact you at the time you chose to talk about your child\'s IEP goals if they have one, and the next steps for funding.</p></div>') +
       '<div class="reg-paycard"><p class="reg-label">Your ' + (r.count > 1 ? 'spots are' : 'spot is') + ' held while we connect</p>' +
-        '<p class="reg-note" style="margin:0">If we can\'t reach you within 48 hours of our first try, the spot will be released. You can always email <a href="mailto:support@livinglearningacademy.com">support@livinglearningacademy.com</a> to set up a call and rejoin if spots are still available. We\'ve emailed you these details too.</p></div>' +
+        '<p class="reg-note" style="margin:0">If we attempt to reach you and don\'t hear back within 48 hours of our call, we will release your ' + (r.count > 1 ? 'spots' : 'spot') + '. You can always email <a href="mailto:support@livinglearningacademy.com">support@livinglearningacademy.com</a> to set up a call and rejoin if spots are still available. We\'ve emailed you these details too.</p></div>' +
       closing() +
       '</div>';
   }
@@ -783,6 +797,10 @@
     if (form.elements.referred_by) state.referred_by = form.elements.referred_by.value.trim();
     if (form.elements.referrer_email) state.referrer_email = form.elements.referrer_email.value.trim();
     if (form.elements.policy_ack) state.policy_ack = form.elements.policy_ack.checked;
+    // Support needs (only shown for a new child; a child already in the registration keeps their answers).
+    if (form.elements.child_support) state.child.child_support = form.elements.child_support.checked;
+    if (form.elements.child_support_notes) state.child.child_support_notes = form.elements.child_support_notes.value.trim();
+    if (form.elements.best_contact) state.bestContact = form.elements.best_contact.value.trim();
   }
   function validateFamily(e, confirming) {
     var f = state.family;
@@ -808,6 +826,10 @@
       var age = parseInt(ch.child_age, 10);
       if (!(age >= 5 && age <= 18)) e.child_age = 'Please enter an age from 5 to 18.';
       if (ch.child_gender !== 'male' && ch.child_gender !== 'female') e.child_gender = 'Please choose male or female.';
+      if (ch.child_support) {
+        if ((ch.child_support_notes || '').length < 3) e.child_support_notes = 'Please tell us a little about your child\'s needs.';
+        if (state.bestContact.length < 3) e.best_contact = 'Please tell us the best way and time to reach you.';
+      }
     }
     if (state.referrer_email) {
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(state.referrer_email)) e.referrer_email = BAD_EMAIL;
@@ -838,7 +860,9 @@
     var known = kids();
     var child = known.length && state.childPick !== 'new'
       ? known[parseInt(state.childPick, 10)]
-      : { first: state.child.child_first_name, last: state.child.child_last_name, age: parseInt(state.child.child_age, 10), gender: state.child.child_gender };
+      : { first: state.child.child_first_name, last: state.child.child_last_name, age: parseInt(state.child.child_age, 10), gender: state.child.child_gender,
+          support: !!state.child.child_support,
+          supportNotes: state.child.child_support ? (state.child.child_support_notes || '') : '' };
     var c = state.course;
     var dupe = state.items.some(function (it) { return it.course === c.slug && it.child.first.toLowerCase() === child.first.toLowerCase() && it.child.last.toLowerCase() === child.last.toLowerCase(); });
     state.notice = dupe ? esc(child.first) + ' is already registered for ' + esc(c.name) + '.' : '';
@@ -852,21 +876,24 @@
   // ------------------------------------------------------------ checkout
   function readSupport() {
     var el = function (n) { return dialog.querySelector('[name="' + n + '"]'); };
-    if (el('support_notes')) state.supportNotes = el('support_notes').value.trim();
     if (el('ol_school')) state.olSchool = el('ol_school').value.trim();
     if (el('best_contact')) state.bestContact = el('best_contact').value.trim();
-    if (el('support_type')) state.supportTypes = Array.prototype.map.call(dialog.querySelectorAll('input[name="support_type"]:checked'), function (x) { return x.value; });
+  }
+  // What goes to support@ for the children with support needs (their answers were given on each child's form).
+  function supportDetails() {
+    var notes = supportKids().map(function (k) { return k.first + ' ' + k.last + ': ' + (k.supportNotes || ''); }).join(' | ');
+    return { types: [], notes: notes.slice(0, 600) };   // parents describe their child's needs in their own words
   }
   function checkout() {
     readSupport();
     var isFunded = funded();
-    if (state.busy || !state.items.length || (!isFunded && (!state.plan || !state.method))) return;
+    if (state.busy || !state.items.length || !state.plan || (!isFunded && !state.method)) return;
     state.errors = {}; state.notice = '';
-    if (state.support) {
-      if (!state.supportTypes.length) state.errors.support_type = 'Please choose at least one type of support need.';
-      if (!state.fundingSource) state.errors.fundingSource = 'Please choose how you\'re planning to pay.';
+    state.support = supportKids().length > 0;
+    if (isFunded) {
+      if (!state.fundingSource) state.errors.fundingSource = 'Please choose your funding.';
       if (state.bestContact.length < 3) state.errors.best_contact = 'Please tell us the best way and time to reach you.';
-      if (Object.keys(state.errors).length) { render(state.errors.support_type ? 'input[name="support_type"]' : state.errors.fundingSource ? 'input[name="fundingSource"]' : 'input[name="best_contact"]'); return; }
+      if (Object.keys(state.errors).length) { render(state.errors.fundingSource ? 'input[name="fundingSource"]' : 'input[name="best_contact"]'); return; }
     }
     if (!isFunded && state.method === 'etransfer') {
       var ef = dialog.querySelector('input[name="etransfer_from"]');
@@ -882,6 +909,7 @@
     }
     var list = priced();
     var summary = { kids: kids().map(function (k) { return k.first; }), count: list.length, total: totals().full + fundCents(), fund: fundCents(), support: state.support,
+      fundingLabel: isFunded ? fundingLabel(state.fundingSource) : '',
       discount: list.some(function (p) { return p.discount; }), to: ETRANSFER_EMAIL,
       message: list.map(function (p) { return (p.course.ref || p.course.name) + ' ' + p.item.child.first; }).join(', ') };
     if (state.bot) { state.result = summary; clearCart(); state.step = isFunded ? 'support' : state.method === 'card' ? 'paid' : 'thanks'; render(); return; }
@@ -893,8 +921,9 @@
     var body = {
       method: isFunded ? 'funding' : state.method, plan: isFunded ? 'full' : state.plan, fund_cents: isFunded ? 0 : fundCents(), policy_ack: true,
       autopay_ack: !isFunded && state.plan === 'monthly', autopay_ack_text: !isFunded && state.plan === 'monthly' ? autopayText(totals()) : '', source: location.pathname.slice(0, 40),
-      support: state.support ? { needs: true, types: state.supportTypes, funding_source: state.fundingSource, ol_school: state.fundingSource === 'ol-school' ? state.olSchool : '',
-        notes: state.supportNotes, best_contact: state.bestContact } : { needs: false },
+      support: state.support || isFunded ? { needs: state.support, types: state.support ? supportDetails().types : [],
+        funding_source: isFunded ? state.fundingSource : 'self-pay', ol_school: isFunded && state.fundingSource === 'ol-school' ? state.olSchool : '',
+        notes: state.support ? supportDetails().notes : '', best_contact: state.bestContact } : { needs: false },
       referred_by: state.referred_by, referrer_email: state.referrer_email, discount_code: priced().some(function (p) { return p.byCode; }) ? state.code : '', etransfer_from: !isFunded && state.method === 'etransfer' ? state.etransfer_from : '',
       family: { parent_name: f.parent_name, email: f.email, phone: f.phone, street_address: f.street_address, city: f.city, province: f.province, postal_code: f.postal_code },
       items: state.items.map(function (it) {
@@ -974,12 +1003,22 @@
   // Payment screen: picking an option redraws it (Pay in full adds e-Transfer / card).
   dialog.addEventListener('change', function (e) {
     var r = e.target;
-    if (r.name === 'support' || r.name === 'fundingSource') {
+    // Child form: ticking the support box opens (or closes) the support questions.
+    if (r.name === 'child_support') {
+      var cf = dialog.querySelector('[data-reg-form]');
+      if (cf) readForm(cf);
+      delete state.errors.child_support_notes; delete state.errors.best_contact;
+      var ks = overlay.scrollTop;
+      render('input[name="child_support"]');
+      overlay.scrollTop = ks;
+      return;
+    }
+    if (r.name === 'fundingSource') {
       readSupport();
-      if (r.name === 'support') state.support = r.checked; else state.fundingSource = r.value;
+      state.fundingSource = r.value;
       delete state.errors.fundingSource;
       var keep = overlay.scrollTop;
-      render('input[name="' + r.name + '"]' + (r.name === 'support' ? '' : ':checked'));
+      render('input[name="fundingSource"]:checked');
       overlay.scrollTop = keep;
       return;
     }
