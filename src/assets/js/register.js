@@ -656,7 +656,7 @@
         (state.plan === 'full' ? '<p class="reg-note reg-hint">One payment of ' + money(t.full) + ' for the full term' + (priced().some(function (p) { return p.byCode; }) ? ', including your discount code' : '') + '.</p>' +
             '<p class="reg-label" style="margin:6px 0 10px">Pay by</p>' +
             '<div class="reg-seg">' +
-              seg('method', 'etransfer', 'e-Transfer', '<span class="reg-pill">Preferred · No fees</span>') +
+              seg('method', 'etransfer', 'e-Transfer', '<span class="reg-pill">Preferred · No fees to LLA</span>') +
               seg('method', 'card', 'Debit or credit card', 'through Square') +
             '</div>' +
             (state.method === 'etransfer' ? '<p class="reg-note reg-hint">Preferred: there are no card fees, so more of your payment goes to your child\'s learning.</p>' : '') +
