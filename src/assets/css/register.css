@@ -167,6 +167,16 @@ body.reg-lock { overflow: hidden; }
 .reg-seg__opt b { display: block; font: 400 18px/1.2 var(--serif); color: var(--navy); }
 .reg-seg__opt small { display: block; margin-top: 3px; font-size: 12.5px; color: var(--muted); }
 .reg-seg__opt.is-on { padding: 11px 13px; border: 2px solid var(--navy); background: #e8eef9; }
+/* Payment step: "Pay in full" first and larger, "Pay monthly" smaller under it */
+.reg-seg--plan { grid-template-columns: 1fr; }
+.reg-seg--plan .reg-seg__opt:first-child { padding: 18px 16px; }
+.reg-seg--plan .reg-seg__opt:first-child.is-on { padding: 17px 15px; }
+.reg-seg--plan .reg-seg__opt:first-child b { font-size: 24px; }
+.reg-seg--plan .reg-seg__opt:first-child small { font-size: 14px; }
+.reg-bundle { margin: 0; padding: 10px 14px; background: #fff; border: 1px solid #cdd6e6; border-radius: var(--radius); font-size: 14px; color: var(--navy); }
+.reg-bundle strong { color: var(--gold); }
+.reg-bundle .reg-link { display: inline-block; margin-top: 6px; }
+.reg-cart__sub { margin: -4px 0 0; text-align: right; }
 .reg-pill { display: inline-block; padding: 2px 8px; border-radius: 999px; background: var(--navy); color: #fff; font: 700 10px/1.6 var(--sans); letter-spacing: .06em; text-transform: uppercase; }
 .reg-hint { color: var(--navy); }
 .reg-hint:empty { display: none; }
