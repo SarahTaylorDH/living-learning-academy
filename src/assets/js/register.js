@@ -698,7 +698,7 @@
     return '<div class="reg-body">' +
       (r.saveFailed ? '<p class="reg-warn">We couldn\'t save your registration automatically. Please email your name, phone and your child\'s name, age and course to <a href="mailto:' + esc(CONTACT) + '">' + esc(CONTACT) + '</a> so we can hold your spot.</p>' : '') +
       '<div class="reg-thanks"><p class="eyebrow" style="margin:0 0 8px">Almost Done</p>' +
-        '<h3>' + (names ? esc(names) + (r.kids.length > 1 ? ' are' : ' is') + ' registered!' : 'You\'re registered!') + '</h3>' +
+        '<h3>' + (names ? 'Finish registering ' + esc(names) : 'Finish your registration') + '</h3>' +
         '<p style="color:var(--muted)">Send your e-Transfer to finish. ' + (r.count > 1 ? 'Your spots are' : 'Your spot is') + ' held for 12 hours while we wait for payment.</p></div>' +
       (r.total ? '<div class="reg-paycard"><p class="reg-label">Send your e-Transfer</p><div class="reg-kv">' +
           '<p><span>Amount</span><strong>' + money(r.total) + ' <small style="font-weight:400">for the full term' + (r.code ? ', with code ' + esc(r.code) : '') + (r.discount ? (r.code ? ' and' : ', with') + ' your family discount' : '') + '</small>' + '</strong></p>' +
