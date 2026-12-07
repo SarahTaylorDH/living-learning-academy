@@ -667,7 +667,7 @@
         (funded() ? fundingBox() : '') +
       '</div>' +
       action +
-      '<p class="reg-note reg-fine">By registering, you agree to our <a href="/terms/#registration" target="_blank" rel="noopener">Registration Terms</a> and <a href="/privacy/" target="_blank" rel="noopener">Privacy Policy</a>. All LLA mentors and support workers clear a criminal record check before working with students.</p>' +
+      '<p class="reg-note reg-fine">By registering, you agree to our <a href="/terms/#registration" target="_blank" rel="noopener">Registration Terms</a> and <a href="/privacy/" target="_blank" rel="noopener">Privacy Policy</a>. All LLA mentors and support workers clear a criminal record check before working with learners.</p>' +
       '<div class="reg-foot"><button type="button" class="reg-link" data-go="cart">← Back</button></div>' +
       '</div>';
   }
