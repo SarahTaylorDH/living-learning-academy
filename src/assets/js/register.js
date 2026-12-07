@@ -15,7 +15,8 @@
   // Prices (no tax). Shown per month first; the full amount only appears once a family picks "Pay in full".
   // The database has the same prices and is what actually charges (public.course_capacity).
   var PRICE = 27800, MONTHLY = 13900, MONTHS = 2;
-  // Family discount: 10% off each additional course in a household, this term only.
+  // Family discount: 15% off each additional course in a household, this term only. The database uses the same rate.
+  var FAMILY_PCT = 15;
   var TERM = 'winter-2027';
   var CART_KEY = 'lla-registration-v1';
 
@@ -115,12 +116,12 @@
   }
   function joinNames(list) { return list.length < 2 ? (list[0] || '') : list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1]; }
 
-  // Prices with the family discount: the first course in a new household is full price, every other one is 10% off.
+  // Prices with the family discount: the first course in a new household is full price, every other one is 15% off.
   // A discount code applies to one course, or to every course when the code says so. A course never gets two discounts: the bigger one (code or family) wins.
   function priced() {
     var used = false;
     return state.items.map(function (it, i) {
-      var pct = state.householdPrior || i > 0 ? 10 : 0, c = find(it.course), p = c.price || PRICE, m = c.monthly || MONTHLY;
+      var pct = state.householdPrior || i > 0 ? FAMILY_PCT : 0, c = find(it.course), p = c.price || PRICE, m = c.monthly || MONTHLY;
       var byCode = false, cents = 0;
       if (state.code && (state.codeAll || !used)) {
         // One discount per course, never two together: the code applies only where it beats the family discount.
@@ -237,7 +238,7 @@
       })
       .catch(function () {});
   }
-  // Has this household (same email + phone) already registered this term? Then every course is 10% off.
+  // Has this household (same email + phone) already registered this term? Then every course gets the family discount.
   function checkHousehold() {
     var key = (state.family.email || '').toLowerCase() + '|' + (state.family.phone || '').replace(/\D/g, '').slice(-10);
     if (!CONNECTED || key === state.householdKey) return Promise.resolve();
@@ -352,7 +353,7 @@
       '<div class="reg-foot"><div class="reg-cost"><p><span class="reg-price" style="font-size:30px">' + money(MONTHLY) + '<small> per month</small></span></p><p class="reg-price__note">This course runs ' + MONTHS + ' months (8 weeks).</p>' +
         '<p class="reg-note">Pay monthly or in full</p>' +
         '<p class="reg-note">OL School, IEP, ASD and other funding accepted</p>' +
-        '<p class="reg-note"><strong>Family discount:</strong> 10% off each additional course in your household</p></div>' +
+        '<p class="reg-note"><strong>Family discount:</strong> ' + FAMILY_PCT + '% off each additional course in your household</p></div>' +
       (isFull(c)
         ? '<a class="btn btn--gold" href="/join/">Full · Join the Waitlist <span aria-hidden="true">→</span></a></div>'
         : '<button type="button" class="btn btn--gold" data-go="form">Register Now <span aria-hidden="true">→</span></button></div>') +
@@ -472,12 +473,12 @@
       (list.length
         ? '<ul class="reg-cart">' + list.map(function (p, i) {
             return '<li><div><strong>' + esc(p.course.name) + '</strong><span>' + esc(p.item.child.first + ' ' + p.item.child.last) + ' · Fridays ' + esc(p.course.time) + '</span></div>' +
-              '<div class="reg-cart__price">' + money(p.monthly) + '<small>/month</small>' + (p.byCode ? '<em>' + (p.cents ? money(p.cents) + ' off course with code' : p.pct + '% off with code') + (p.discount ? ' + 10% family discount' : '') + '</em>' : p.discount ? '<em>10% family discount</em>' : '') + '</div>' +
+              '<div class="reg-cart__price">' + money(p.monthly) + '<small>/month</small>' + (p.byCode ? '<em>' + (p.cents ? money(p.cents) + ' off course with code' : p.pct + '% off with code') + (p.discount ? ' + ' + FAMILY_PCT + '% family discount' : '') + '</em>' : p.discount ? '<em>' + FAMILY_PCT + '% family discount</em>' : '') + '</div>' +
               '<button type="button" class="reg-cart__x" data-remove="' + i + '" aria-label="Remove ' + esc(p.course.name + ' for ' + p.item.child.first) + '">×</button></li>';
           }).join('') + '</ul>' +
           '<p class="reg-cart__total"><span>Total</span><strong>' + money(t.monthly) + '<small> per month</small></strong></p>' +
           '<p class="reg-note reg-cart__sub">Each course is 8 weeks (' + MONTHS + ' monthly payments)</p>' +
-          (anyDisc ? '<p class="reg-note reg-hint">Your family discount is included: 10% off ' + (state.householdPrior ? 'every course, since your household already registered this term.' : 'each additional course.') + '</p>' : '<p class="reg-note">Adding another course for any child in your household? It\'s 10% off.</p>')
+          (anyDisc ? '<p class="reg-note reg-hint">Your family discount is included: ' + FAMILY_PCT + '% off ' + (state.householdPrior ? 'every course, since your household already registered this term.' : 'each additional course.') + '</p>' : '<p class="reg-note">Adding another course for any child in your household? It\'s ' + FAMILY_PCT + '% off.</p>')
         : '<p>Your registration is empty.</p>') +
       (list.length ? codeBox() : '') +
       '<div class="reg-foot"><button type="button" class="btn btn--outline" data-go="pick">+ Add another course</button>' +
@@ -647,7 +648,7 @@
           seg('plan', 'monthly', 'Pay monthly (' + MONTHS + ' payments)', money(t.monthly) + ' per month · each course is 8 weeks') +
           seg('plan', 'funding', 'Have funding', 'OL School, IEP, ASD or other') +
         '</div>' +
-        '<p class="reg-bundle"><strong>Bundle &amp; save:</strong> every family gets 10% off each course after the first one. <button type="button" class="reg-link" data-go="pick">Add another course <span aria-hidden="true">→</span></button></p>' +
+        '<p class="reg-bundle"><strong>Bundle &amp; save:</strong> every family gets ' + FAMILY_PCT + '% off each course after the first one. <button type="button" class="reg-link" data-go="pick">Add another course <span aria-hidden="true">→</span></button></p>' +
         codeNote() +
         (state.plan === 'monthly' ? '<p class="reg-note reg-hint">' + money(t.monthly) + ' today and ' + money(t.monthly) + ' one month later, charged automatically to the same card. Then it stops on its own: there is no third charge.</p>' +
           '<p class="reg-note">Use any credit card, or a Visa Debit or Mastercard Debit card. Square saves your card securely for the second payment; LLA never sees or stores your card number.</p>' +
