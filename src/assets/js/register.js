@@ -119,18 +119,19 @@
 
   // Prices with Bundle & Save: counting courses the household already registered this term, the 1st is full price,
   // the 2nd is 10% off, and the 3rd and more are 15% off.
-  // A discount code applies to one course, or to every course when the code says so. A course never gets two discounts: the bigger one (code or family) wins.
+  // A discount code applies to one course, or to every course when the code says so (a code with uses left, like LLAFAMILY100,
+  // covers up to that many courses). A course never gets two discounts: the bigger one (code or family) wins.
   function priced() {
-    var used = false;
+    var used = 0;
     return state.items.map(function (it, i) {
       var fam = familyPct((state.householdPrior || 0) + i), pct = fam, c = find(it.course), p = c.price || PRICE, m = c.monthly || MONTHLY;
       var byCode = false, cents = 0;
-      if (state.code && (state.codeAll || !used)) {
+      if (state.code && (state.codeAll || used < (state.codeCents ? 1 : state.codeLeft || 1))) {
         // One discount per course, never two together: the code applies only where it beats the family discount.
         if (state.codeCents) { if (state.codeCents > Math.round(p * pct / 100)) { byCode = true; cents = state.codeCents; pct = 0; } }
         else if (state.codePercent > pct) { byCode = true; pct = state.codePercent; }
       }
-      if (byCode) used = true;
+      if (byCode) used++;
       var full = Math.round(p * (100 - pct) / 100), monthly = Math.round(m * (100 - pct) / 100);
       if (cents) { full = Math.max(full - cents, 100); monthly = Math.max(monthly - Math.round(cents / MONTHS), 100); }
       return { item: it, course: c, discount: pct > 0 && !byCode, byCode: byCode, cents: cents, pct: pct, fam: fam, full: full, monthly: monthly };
@@ -141,6 +142,8 @@
     priced().forEach(function (p) { t.full += p.full; t.monthly += p.monthly; });
     return t;
   }
+  // A discount code (like LLAFAMILY100) covers everything: nothing to pay, so no payment step.
+  function isFree() { var t = totals(); return state.items.length > 0 && t.full === 0 && t.monthly === 0; }
 
   // Enrollment Fund gift (cents): only when paying in full, never for funded families.
   var FUND_MIN = 500, FUND_MAX = 500000;
@@ -207,7 +210,7 @@
     } catch (e) {}
   }
   function clearCart() {
-    state.items = []; state.code = ''; state.codePercent = 0; state.codeCents = 0; state.codeAll = false; state.codeError = ''; state.plan = ''; state.method = ''; state.fund = 'none'; state.fundOther = ''; state.etransfer_from = ''; state.autopay_ack = 0;
+    state.items = []; state.code = ''; state.codePercent = 0; state.codeCents = 0; state.codeAll = false; state.codeLeft = 0; state.codeNotice = ''; state.codeError = ''; state.plan = ''; state.method = ''; state.fund = 'none'; state.fundOther = ''; state.etransfer_from = ''; state.autopay_ack = 0;
     state.support = false; state.supportTypes = []; state.supportNotes = ''; state.fundingSource = ''; state.olSchool = ''; state.bestContact = '';
     try { localStorage.removeItem(CART_KEY); } catch (e) {}
     renderBar();
@@ -256,9 +259,9 @@
       body: JSON.stringify({ p_code: code, p_email: state.family.email, p_phone: state.family.phone }) })
       .then(function (r) { if (!r.ok) throw new Error('code'); return r.json(); })
       .then(function (j) {
-        if (j.ok) { state.code = j.code; state.codePercent = j.percent || 0; state.codeCents = j.amount_cents || 0; state.codeAll = !!j.all_courses && !(j.amount_cents > 0); state.codeNotice = j.notice || ''; state.codeError = ''; return true; }
+        if (j.ok) { state.code = j.code; state.codePercent = j.percent || 0; state.codeCents = j.amount_cents || 0; state.codeAll = !!j.all_courses && !(j.amount_cents > 0); state.codeLeft = j.uses_left > 0 ? j.uses_left : 0; state.codeNotice = j.notice || ''; state.codeError = ''; return true; }
         state.code = ''; state.codePercent = 0; state.codeCents = 0; state.codeAll = false;
-        state.codeError = j.reason === 'expired' ? 'This code has expired.' : j.reason === 'spent' ? 'This code has already been used.' : j.reason === 'used' ? 'This code is for a family\'s first registration, and your household has already registered.' : 'We don\'t recognize that code. Please check the spelling.';
+        state.codeError = j.reason === 'expired' ? 'This code has expired.' : j.reason === 'limit' ? 'Your household has already used this code the most times allowed this term.' : j.reason === 'spent' ? 'This code has already been used.' : j.reason === 'used' ? 'This code is for a family\'s first registration, and your household has already registered.' : 'We don\'t recognize that code. Please check the spelling.';
         return false;
       });
   }
@@ -627,6 +630,13 @@
   function viewPay() {
     var t = totals(), busy = state.busy ? ' disabled aria-busy="true"' : '';
     var n = state.items.length;
+    if (isFree()) return '<div class="reg-body">' +
+      (state.notice ? '<p class="reg-warn">' + state.notice + '</p>' : '') +
+      '<div class="reg-paybox"><p class="reg-note reg-hint"><strong>No payment needed.</strong> Your discount code covers ' + (n === 1 ? 'this course' : 'these courses') + '.</p>' + codeNote() + '</div>' +
+      '<button type="button" class="btn btn--gold" data-checkout' + busy + '>' + (state.busy ? 'Saving…' : 'Complete Registration <span aria-hidden="true">→</span>') + '</button>' +
+      '<p class="reg-note reg-fine">By registering, you agree to our <a href="/terms/#registration" target="_blank" rel="noopener">Registration Terms</a> and <a href="/privacy/" target="_blank" rel="noopener">Privacy Policy</a>. All LLA mentors and support workers clear a criminal record check before working with learners.</p>' +
+      '<div class="reg-foot"><button type="button" class="reg-link" data-go="cart">← Back</button></div>' +
+      '</div>';
     var action = '';
     if (funded()) {
       action = '<button type="button" class="btn btn--gold" data-checkout' + busy + '>' + (state.busy ? 'Saving…' : 'Submit &amp; Hold My Spot' + (n === 1 ? '' : 's') + ' <span aria-hidden="true">→</span>') + '</button>' +
@@ -714,6 +724,20 @@
       '</div>';
   }
 
+  // Nothing to pay (a code covered every course): registered and confirmed.
+  function viewFree() {
+    var r = state.result || {};
+    var names = joinNames(r.kids || []);
+    return '<div class="reg-body">' +
+      '<div class="reg-thanks"><p class="eyebrow" style="margin:0 0 8px">Thank You</p>' +
+        '<h3>' + (names ? esc(names) + ((r.kids || []).length > 1 ? ' are' : ' is') + ' registered!' : 'You\'re registered!') + '</h3>' +
+        '<p style="color:var(--muted)">No payment needed. We\'ve emailed your confirmation with the address. More details will follow before the first class.</p></div>' +
+      (r.notice ? '<p class="reg-warn"><strong>NOTE:</strong> ' + esc(r.notice) + '</p>' : '') +
+      (r.support ? '<p class="reg-note reg-hint">Thank you for telling us about your child\'s support needs. Our support team will contact you at the time you chose.</p>' : '') +
+      closing() +
+      '</div>';
+  }
+
   // Support needs + funding: registered, spot held, we'll call.
   function viewSupport() {
     var r = state.result || {};
@@ -741,7 +765,7 @@
   }
 
   function render(focusSelector) {
-    var views = { details: viewDetails, form: viewForm, cart: viewCart, edit: viewEdit, pick: viewPick, pay: viewPay, thanks: viewThanks, paid: viewPaid, support: viewSupport, full: viewFull };
+    var views = { details: viewDetails, form: viewForm, cart: viewCart, edit: viewEdit, pick: viewPick, pay: viewPay, thanks: viewThanks, free: viewFree, paid: viewPaid, support: viewSupport, full: viewFull };
     dialog.innerHTML = head() + views[state.step]();
     var target = focusSelector && dialog.querySelector(focusSelector);
     (target || dialog).focus();
@@ -889,6 +913,9 @@
   }
   function checkout() {
     readSupport();
+    // Nothing to pay: send it as a full-term order with no payment method choice; the database confirms it right away.
+    var free = isFree();
+    if (free) { state.plan = 'full'; state.method = 'etransfer'; state.fund = 'none'; state.etransfer_from = state.family.email; }
     var isFunded = funded();
     if (state.busy || !state.items.length || !state.plan || (!isFunded && !state.method)) return;
     state.errors = {}; state.notice = '';
@@ -898,7 +925,7 @@
       if (state.bestContact.length < 3) state.errors.best_contact = 'Please tell us the best way and time to reach you.';
       if (Object.keys(state.errors).length) { render(state.errors.fundingSource ? 'input[name="fundingSource"]' : 'input[name="best_contact"]'); return; }
     }
-    if (!isFunded && state.method === 'etransfer') {
+    if (!isFunded && state.method === 'etransfer' && !free) {
       var ef = dialog.querySelector('input[name="etransfer_from"]');
       state.etransfer_from = ef ? ef.value.trim() : state.family.email;
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(state.etransfer_from)) { state.errors.etransfer_from = 'Please enter the email you\'ll send the e-Transfer from.'; render('input[name="etransfer_from"]'); return; }
@@ -913,9 +940,9 @@
     var list = priced();
     var summary = { kids: kids().map(function (k) { return k.first; }), count: list.length, total: totals().full + fundCents(), fund: fundCents(), support: state.support,
       fundingLabel: isFunded ? fundingLabel(state.fundingSource) : '',
-      discount: list.some(function (p) { return p.discount; }), to: ETRANSFER_EMAIL,
+      discount: list.some(function (p) { return p.discount; }), to: ETRANSFER_EMAIL, notice: state.code ? state.codeNotice : '',
       message: list.map(function (p) { return (p.course.ref || p.course.name) + ' ' + p.item.child.first; }).join(', ') };
-    if (state.bot) { state.result = summary; clearCart(); state.step = isFunded ? 'support' : state.method === 'card' ? 'paid' : 'thanks'; render(); return; }
+    if (state.bot) { state.result = summary; clearCart(); state.step = free ? 'free' : isFunded ? 'support' : state.method === 'card' ? 'paid' : 'thanks'; render(); return; }
     if (!CONNECTED) {
       state.notice = 'Online checkout isn\'t available right now. Please email <a href="mailto:' + esc(CONTACT) + '">' + esc(CONTACT) + '</a> and we\'ll register you.';
       render(); return;
@@ -956,7 +983,7 @@
           summary.discount = (j.items || []).some(function (i) { return i.family_discount; });
           summary.code = ((j.items || []).filter(function (i) { return i.discount_code; })[0] || {}).discount_code || '';
           state.result = summary; clearCart(); loadSpots();
-          state.step = 'thanks'; render(); return;
+          state.step = summary.total ? 'thanks' : 'free'; render(); return;
         }
         if (j.error === 'course_full') {
           var c = find(j.course_id);
