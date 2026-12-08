@@ -15,8 +15,9 @@
   // Prices (no tax). Shown per month first; the full amount only appears once a family picks "Pay in full".
   // The database has the same prices and is what actually charges (public.course_capacity).
   var PRICE = 27800, MONTHLY = 13900, MONTHS = 2;
-  // Family discount: 15% off each additional course in a household, this term only. The database uses the same rate.
-  var FAMILY_PCT = 15;
+  // Bundle & Save: a household's 1st course this term is full price, the 2nd is 10% off, the 3rd and more are 15% off.
+  // Courses count across all children in the household. The database uses the same rates.
+  function familyPct(before) { return before >= 2 ? 15 : before === 1 ? 10 : 0; }
   var TERM = 'winter-2027';
   var CART_KEY = 'lla-registration-v1';
 
@@ -91,7 +92,7 @@
   var state = {
     course: null, step: 'details', errors: {}, busy: false, opener: null, notice: '',
     family: { province: 'BC' }, confirm: { email2: '' }, kidEdit: {}, familyBefore: null, child: {}, childPick: '', items: [], policy_ack: false, autopay_ack: 0, referred_by: '', referrer_email: '',
-    plan: '', method: '', fund: 'none', fundOther: '', etransfer_from: '', householdPrior: false, householdKey: '',
+    plan: '', method: '', fund: 'none', fundOther: '', etransfer_from: '', householdPrior: 0, householdKey: '',
     code: '', codePercent: 0, codeCents: 0, codeAll: false, codeNotice: '', codeError: '',
     result: null, bot: false,
     // Support needs (asked per child on the child form) and funding ("Have funding" on the payment step).
@@ -116,12 +117,13 @@
   }
   function joinNames(list) { return list.length < 2 ? (list[0] || '') : list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1]; }
 
-  // Prices with the family discount: the first course in a new household is full price, every other one is 15% off.
+  // Prices with Bundle & Save: counting courses the household already registered this term, the 1st is full price,
+  // the 2nd is 10% off, and the 3rd and more are 15% off.
   // A discount code applies to one course, or to every course when the code says so. A course never gets two discounts: the bigger one (code or family) wins.
   function priced() {
     var used = false;
     return state.items.map(function (it, i) {
-      var pct = state.householdPrior || i > 0 ? FAMILY_PCT : 0, c = find(it.course), p = c.price || PRICE, m = c.monthly || MONTHLY;
+      var fam = familyPct((state.householdPrior || 0) + i), pct = fam, c = find(it.course), p = c.price || PRICE, m = c.monthly || MONTHLY;
       var byCode = false, cents = 0;
       if (state.code && (state.codeAll || !used)) {
         // One discount per course, never two together: the code applies only where it beats the family discount.
@@ -131,7 +133,7 @@
       if (byCode) used = true;
       var full = Math.round(p * (100 - pct) / 100), monthly = Math.round(m * (100 - pct) / 100);
       if (cents) { full = Math.max(full - cents, 100); monthly = Math.max(monthly - Math.round(cents / MONTHS), 100); }
-      return { item: it, course: c, discount: pct > 0 && !byCode, byCode: byCode, cents: cents, pct: pct, full: full, monthly: monthly };
+      return { item: it, course: c, discount: pct > 0 && !byCode, byCode: byCode, cents: cents, pct: pct, fam: fam, full: full, monthly: monthly };
     });
   }
   function totals() {
@@ -200,7 +202,7 @@
       state.family = s.family || state.family;
       state.items = (s.items || []).filter(function (it) { return find(it.course); });
       state.policy_ack = !!s.policy_ack; state.referred_by = s.referred_by || ''; state.referrer_email = s.referrer_email || '';
-      state.householdPrior = !!s.householdPrior; state.householdKey = s.householdKey || '';
+      state.householdPrior = Number(s.householdPrior) || 0; state.householdKey = s.householdKey || '';
       state.bestContact = s.bestContact || '';
     } catch (e) {}
   }
@@ -238,14 +240,14 @@
       })
       .catch(function () {});
   }
-  // Has this household (same email + phone) already registered this term? Then every course gets the family discount.
+  // How many courses has this household (same email + phone) already registered this term? They count toward Bundle & Save.
   function checkHousehold() {
     var key = (state.family.email || '').toLowerCase() + '|' + (state.family.phone || '').replace(/\D/g, '').slice(-10);
     if (!CONNECTED || key === state.householdKey) return Promise.resolve();
-    return fetch(api('/rest/v1/rpc/household_registered'), { method: 'POST', headers: apiHeaders(),
+    return fetch(api('/rest/v1/rpc/household_course_count'), { method: 'POST', headers: apiHeaders(),
       body: JSON.stringify({ p_email: state.family.email, p_phone: state.family.phone, p_term: TERM }) })
-      .then(function (r) { return r.ok ? r.json() : false; })
-      .then(function (yes) { state.householdPrior = yes === true; state.householdKey = key; }, function () {});
+      .then(function (r) { return r.ok ? r.json() : 0; })
+      .then(function (n) { state.householdPrior = Math.max(0, parseInt(n, 10) || 0); state.householdKey = key; }, function () {});
   }
 
   // Discount codes are checked by the database (and checked again when the order is made).
@@ -269,7 +271,7 @@
   }
   function codeNote() { return state.code && state.codeNotice ? '<p class="reg-warn"><strong>NOTE:</strong> ' + esc(state.codeNotice) + '</p>' : ''; }
   function codeBox() {
-    if (state.code && !priced().some(function (p) { return p.byCode; })) return '<p class="reg-note reg-hint">Code <strong>' + esc(state.code) + '</strong> isn\'t used: discounts can\'t be combined, and your family discount is better on each course. <button type="button" class="reg-link" data-code-remove>Remove</button></p>';
+    if (state.code && !priced().some(function (p) { return p.byCode; })) return '<p class="reg-note reg-hint">Code <strong>' + esc(state.code) + '</strong> isn\'t used: discounts can\'t be combined, and your Bundle &amp; Save discount is better on each course. <button type="button" class="reg-link" data-code-remove>Remove</button></p>';
     if (state.code) return '<p class="reg-note reg-hint">Code <strong>' + esc(state.code) + '</strong> applied: ' + (state.codeCents ? money(state.codeCents) : state.codePercent + '%') + ' off ' + (state.codeAll ? 'every course' : 'one course') + '. <button type="button" class="reg-link" data-code-remove>Remove</button></p>' + codeNote();
     return '<div class="reg-fields" style="grid-template-columns:1fr auto;align-items:end"><div><label for="reg-discount_code">Discount code</label><input id="reg-discount_code" name="discount_code" type="text" maxlength="40" autocomplete="off" autocapitalize="characters"' + (state.codeError ? ' aria-invalid="true"' : '') + '></div>' +
       '<button type="button" class="btn btn--outline" data-code-apply>Apply</button></div>' + (state.codeError ? '<span class="reg-err" role="alert">' + esc(state.codeError) + '</span>' : '');
@@ -353,7 +355,7 @@
       '<div class="reg-foot"><div class="reg-cost"><p><span class="reg-price" style="font-size:30px">' + money(MONTHLY) + '<small> per month</small></span></p><p class="reg-price__note">This course runs ' + MONTHS + ' months (8 weeks).</p>' +
         '<p class="reg-note">Pay monthly or in full</p>' +
         '<p class="reg-note">OL School, IEP, ASD and other funding accepted</p>' +
-        '<p class="reg-note"><strong>Family discount:</strong> ' + FAMILY_PCT + '% off each additional course in your household</p></div>' +
+        '<p class="reg-note"><strong>Bundle &amp; Save:</strong> 10% off your 2nd course, 15% off your 3rd or more</p></div>' +
       (isFull(c)
         ? '<a class="btn btn--gold" href="/join/">Full · Join the Waitlist <span aria-hidden="true">→</span></a></div>'
         : '<button type="button" class="btn btn--gold" data-go="form">Register Now <span aria-hidden="true">→</span></button></div>') +
@@ -473,12 +475,12 @@
       (list.length
         ? '<ul class="reg-cart">' + list.map(function (p, i) {
             return '<li><div><strong>' + esc(p.course.name) + '</strong><span>' + esc(p.item.child.first + ' ' + p.item.child.last) + ' · Fridays ' + esc(p.course.time) + '</span></div>' +
-              '<div class="reg-cart__price">' + money(p.monthly) + '<small>/month</small>' + (p.byCode ? '<em>' + (p.cents ? money(p.cents) + ' off course with code' : p.pct + '% off with code') + (p.discount ? ' + ' + FAMILY_PCT + '% family discount' : '') + '</em>' : p.discount ? '<em>' + FAMILY_PCT + '% family discount</em>' : '') + '</div>' +
+              '<div class="reg-cart__price">' + money(p.monthly) + '<small>/month</small>' + (p.byCode ? '<em>' + (p.cents ? money(p.cents) + ' off course with code' : p.pct + '% off with code') + '</em>' : p.discount ? '<em>' + p.fam + '% Bundle &amp; Save</em>' : '') + '</div>' +
               '<button type="button" class="reg-cart__x" data-remove="' + i + '" aria-label="Remove ' + esc(p.course.name + ' for ' + p.item.child.first) + '">×</button></li>';
           }).join('') + '</ul>' +
           '<p class="reg-cart__total"><span>Total</span><strong>' + money(t.monthly) + '<small> per month</small></strong></p>' +
           '<p class="reg-note reg-cart__sub">Each course is 8 weeks (' + MONTHS + ' monthly payments)</p>' +
-          (anyDisc ? '<p class="reg-note reg-hint">Your family discount is included: ' + FAMILY_PCT + '% off ' + (state.householdPrior ? 'every course, since your household already registered this term.' : 'each additional course.') + '</p>' : '<p class="reg-note">Adding another course for any child in your household? It\'s ' + FAMILY_PCT + '% off.</p>')
+          (anyDisc ? '<p class="reg-note reg-hint"><strong>Bundle &amp; Save applied:</strong> 10% off your 2nd course, 15% off your 3rd or more.</p>' : '<p class="reg-note"><strong>Bundle &amp; Save:</strong> 10% off your 2nd course, 15% off your 3rd or more.</p>')
         : '<p>Your registration is empty.</p>') +
       (list.length ? codeBox() : '') +
       '<div class="reg-foot"><button type="button" class="btn btn--outline" data-go="pick">+ Add another course</button>' +
@@ -648,7 +650,7 @@
           seg('plan', 'monthly', 'Pay monthly (' + MONTHS + ' payments)', money(t.monthly) + ' per month · each course is 8 weeks') +
           seg('plan', 'funding', 'Have funding', 'OL School, IEP, ASD or other') +
         '</div>' +
-        '<p class="reg-bundle"><strong>Bundle &amp; save:</strong> every family gets ' + FAMILY_PCT + '% off each course after the first one. <button type="button" class="reg-link" data-go="pick">Add another course <span aria-hidden="true">→</span></button></p>' +
+        '<p class="reg-bundle"><strong>Bundle &amp; Save:</strong> ' + ((state.householdPrior || 0) + state.items.length < 2 ? '10% off your 2nd course, 15% off your 3rd or more.' : '15% off your next course.') + ' <button type="button" class="reg-link" data-go="pick">Add another course <span aria-hidden="true">→</span></button></p>' +
         codeNote() +
         (state.plan === 'monthly' ? '<p class="reg-note reg-hint">' + money(t.monthly) + ' today and ' + money(t.monthly) + ' one month later, charged automatically to the same card. Then it stops on its own: there is no third charge.</p>' +
           '<p class="reg-note">Use any credit card, or a Visa Debit or Mastercard Debit card. Square saves your card securely for the second payment; LLA never sees or stores your card number.</p>' +
@@ -702,7 +704,7 @@
         '<h3>' + (names ? 'Finish registering ' + esc(names) : 'Finish your registration') + '</h3>' +
         '<p style="color:var(--muted)">Send your e-Transfer to finish. ' + (r.count > 1 ? 'Your spots are' : 'Your spot is') + ' held for 12 hours while we wait for payment.</p></div>' +
       (r.total ? '<div class="reg-paycard"><p class="reg-label">Send your e-Transfer</p><div class="reg-kv">' +
-          '<p><span>Amount</span><strong>' + money(r.total) + ' <small style="font-weight:400">for the full term' + (r.code ? ', with code ' + esc(r.code) : '') + (r.discount ? (r.code ? ' and' : ', with') + ' your family discount' : '') + '</small>' + '</strong></p>' +
+          '<p><span>Amount</span><strong>' + money(r.total) + ' <small style="font-weight:400">for the full term' + (r.code ? ', with code ' + esc(r.code) : '') + (r.discount ? (r.code ? ' and' : ', with') + ' your Bundle &amp; Save discount' : '') + '</small>' + '</strong></p>' +
           '<p><span>To</span><strong>' + esc(r.to || ETRANSFER_EMAIL) + '</strong></p>' +
           '<p><span>Message</span><strong>' + esc(r.message || '') + '</strong></p>' +
         '</div><p class="reg-note">We\'ve emailed you these details too. Once your e-Transfer arrives, we\'ll email a thank-you with the address. More details will follow before the first class.</p></div>' : '') +
