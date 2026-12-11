@@ -97,7 +97,9 @@
     result: null, bot: false,
     // Support needs (asked per child on the child form) and funding ("Have funding" on the payment step).
     // Saved with the order; support@ contacts the family.
-    support: false, supportTypes: [], supportNotes: '', fundingSource: '', olSchool: '', bestContact: ''
+    support: false, supportTypes: [], supportNotes: '', fundingSource: '', olSchool: '', bestContact: '',
+    // Funding: which children use it (when more than one is registering), hold the spot or apply only, and the agreement.
+    fundKids: [], fundHold: 'hold', holdAck: false, fundedDone: null
   };
   var openedAt = Date.now();
 
@@ -212,6 +214,7 @@
   function clearCart() {
     state.items = []; state.code = ''; state.codePercent = 0; state.codeCents = 0; state.codeAll = false; state.codeLeft = 0; state.codeNotice = ''; state.codeError = ''; state.plan = ''; state.method = ''; state.fund = 'none'; state.fundOther = ''; state.etransfer_from = ''; state.autopay_ack = 0;
     state.support = false; state.supportTypes = []; state.supportNotes = ''; state.fundingSource = ''; state.olSchool = ''; state.bestContact = '';
+    state.fundKids = []; state.fundHold = 'hold'; state.holdAck = false; state.fundedDone = null;
     try { localStorage.removeItem(CART_KEY); } catch (e) {}
     renderBar();
   }
@@ -307,7 +310,7 @@
           '<span class="reg-card__blurb">' + esc(c.blurb) + '</span>' +
           '<span class="reg-learn">' + c.learn.map(function (l) { return '<span>' + esc(l) + '</span>'; }).join('') + '</span>' +
           '<span class="reg-mentor"><span class="reg-mentor__label">Your Mentor</span><span class="reg-mentor__name">' + esc(c.mentor) + '</span><span class="reg-mentor__creds">' + esc(c.creds) + '</span></span>' +
-          '<span class="reg-card__foot"><span class="reg-price">' + money(c.monthly || MONTHLY) + '<small> per month</small><small class="reg-price__alt">Course runs ' + MONTHS + ' months &middot; ' + money(c.price || PRICE) + ' total</small><small class="reg-price__alt">OL School, IEP, ASD and other funding accepted</small></span><span class="btn btn--gold">' + (isFull(c) ? 'Full · Join Waitlist' : 'Details &amp; Register') + ' <span aria-hidden="true">→</span></span></span>' +
+          '<span class="reg-card__foot"><span class="reg-price">' + money(c.monthly || MONTHLY) + '<small> per month</small><small class="reg-price__alt">Course runs ' + MONTHS + ' months &middot; ' + money(c.price || PRICE) + ' total</small><small class="reg-price__alt">OL School, IEP, ASD, Indigenous and other funding accepted</small></span><span class="btn btn--gold">' + (isFull(c) ? 'Full · Join Waitlist' : 'Details &amp; Register') + ' <span aria-hidden="true">→</span></span></span>' +
           '</button></li>';
       }).join('');
       Array.prototype.forEach.call(cards.querySelectorAll('[data-course-card]'), function (li) { li.remove(); });
@@ -357,7 +360,7 @@
       '</div>' +
       '<div class="reg-foot"><div class="reg-cost"><p><span class="reg-price" style="font-size:30px">' + money(MONTHLY) + '<small> per month</small></span></p><p class="reg-price__note">This course runs ' + MONTHS + ' months (8 weeks).</p>' +
         '<p class="reg-note">Pay monthly or in full</p>' +
-        '<p class="reg-note">OL School, IEP, ASD and other funding accepted</p>' +
+        '<p class="reg-note">OL School, IEP, ASD, Indigenous and other funding accepted</p>' +
         '<p class="reg-note"><strong>Bundle &amp; Save:</strong> 10% off your 2nd course, 15% off your 3rd or more</p></div>' +
       (isFull(c)
         ? '<a class="btn btn--gold" href="/join/">Full · Join the Waitlist <span aria-hidden="true">→</span></a></div>'
@@ -485,8 +488,8 @@
           '<p class="reg-note reg-cart__sub">Each course is 8 weeks (' + MONTHS + ' monthly payments)</p>' +
           (anyDisc ? '<p class="reg-note reg-hint"><strong>Bundle &amp; Save applied:</strong> 10% off your 2nd course, 15% off your 3rd or more.</p>' : '<p class="reg-note"><strong>Bundle &amp; Save:</strong> 10% off your 2nd course, 15% off your 3rd or more.</p>')
         : '<p>Your registration is empty.</p>') +
-      (list.length ? codeBox() : '') +
-      '<div class="reg-foot"><button type="button" class="btn btn--outline" data-go="pick">+ Add another course</button>' +
+      (list.length ? '<p class="reg-note">Registering more than one child? Add them all here for one total and one payment.</p>' + codeBox() : '') +
+      '<div class="reg-foot"><button type="button" class="btn btn--outline" data-go="pick">+ Add another course or child</button>' +
         (list.length ? '<button type="button" class="btn btn--gold" data-go="pay">Continue to Payment <span aria-hidden="true">→</span></button>' : '') + '</div>' +
       (list.length ? '<p><button type="button" class="reg-link" data-go="edit">← Back to edit your details</button></p>' : '') +
       '</div>';
@@ -586,9 +589,29 @@
   }
 
   // Support needs: asked for each child on the child form. Funding: "Have funding" on the payment step, open to every family.
-  var FUNDING = [['ol-school', 'OL School', ''], ['iep', 'IEP', ''], ['autism-funding', 'ASD', ''], ['other', 'Other', '']];
+  var FUNDING = [['ol-school', 'OL School', ''], ['iep', 'IEP', ''], ['autism-funding', 'ASD', ''], ['indigenous', 'Indigenous', 'First Nations, Métis or Inuit'], ['other', 'Other', '']];
   function funded() { return state.plan === 'funding'; }
   function supportKids() { return kids().filter(function (k) { return k.support; }); }
+  // Funding: which children use it. With one child, that child; with more, the ones the family ticks.
+  function kidKey(k) { return (k.first + '|' + k.last).toLowerCase(); }
+  function fundedKids() {
+    var all = kids();
+    return all.length < 2 ? all : all.filter(function (k) { return state.fundKids.indexOf(kidKey(k)) >= 0; });
+  }
+  // Per-class rate: each course's full price over its 8 classes ($278 / 8 = $34.75). The database uses the same rule.
+  var CLASSES = 8;
+  function rateText() {
+    var keys = fundedKids().map(kidKey), seen = {}, out = [];
+    state.items.forEach(function (it) {
+      if (keys.indexOf(kidKey(it.child)) < 0) return;
+      var c = find(it.course), r = money(Math.round((c && c.price || PRICE) / CLASSES));
+      if (!seen[r]) { seen[r] = 1; out.push(r); }
+    });
+    return (out.length ? out.join(' or ') : money(Math.round(PRICE / CLASSES))) + ' per class';
+  }
+  function holdAckText() {
+    return 'I understand that if my funding is denied after my child has started classes, I\'m responsible for paying for the classes they attended (' + rateText() + '). I can then pay to continue the course or withdraw.';
+  }
   function fundingLabel(v) { var f = FUNDING.filter(function (x) { return x[0] === v; })[0]; return f ? f[1] + ' funding' : 'funding'; }
   function bestContactField() {
     var e = state.errors;
@@ -617,14 +640,30 @@
   }
   // Payment step: "Have funding" chosen.
   function fundingBox() {
-    var e = state.errors;
-    return '<p class="reg-label" style="margin:6px 0 10px">Which funding?</p>' +
+    var e = state.errors, all = kids(), fk = fundedKids();
+    var payers = all.filter(function (k) { return fk.indexOf(k) < 0; });
+    var who = all.length < 2 ? '' :
+      '<p class="reg-label" style="margin:6px 0 10px">Which children are using funding?</p>' +
+      all.map(function (k) {
+        return '<label class="reg-check"><input type="checkbox" name="fund_kid" value="' + esc(kidKey(k)) + '"' + (state.fundKids.indexOf(kidKey(k)) >= 0 ? ' checked' : '') + '> <span>' + esc(k.first + ' ' + k.last) + '</span></label>';
+      }).join('') +
+      (e.fund_kids ? '<span class="reg-err" role="alert">' + esc(e.fund_kids) + '</span>' : '') +
+      (fk.length && payers.length ? '<p class="reg-note reg-hint">Next, you\'ll choose how to pay for ' + esc(joinNames(payers.map(function (k) { return k.first; }))) + '.</p>' : '');
+    var hold = state.fundHold !== 'apply';
+    var holdBox = '<p class="reg-label" style="margin:14px 0 10px">Hold the spot?</p>' +
+      '<div class="reg-seg reg-seg--stack">' +
+        seg('fundHold', 'hold', 'Hold the spot while funding is approved', 'Your child can start classes while our support team helps you with funding') +
+        seg('fundHold', 'apply', 'Apply for funding approval without holding a spot', 'Nothing is owed. Register once it\'s approved, if spots are still open') +
+      '</div>' +
+      (hold ? '<label class="reg-check" style="margin-top:10px"><input type="checkbox" name="hold_ack"' + (state.holdAck ? ' checked' : '') + (e.hold_ack ? ' aria-invalid="true"' : '') + '> <span>' + esc(holdAckText()) + '</span></label>' +
+        (e.hold_ack ? '<span class="reg-err" role="alert">' + esc(e.hold_ack) + '</span>' : '') : '');
+    return who + '<p class="reg-label" style="margin:6px 0 10px">Which funding?</p>' +
       '<div class="reg-seg reg-seg--stack">' + FUNDING.map(function (f) { return seg('fundingSource', f[0], f[1], f[2]); }).join('') + '</div>' +
       (e.fundingSource ? '<span class="reg-err" role="alert">' + esc(e.fundingSource) + '</span>' : '') +
       '<div class="reg-fields" style="grid-template-columns:1fr;margin-top:12px">' +
         (state.fundingSource === 'ol-school' ? '<div><label for="reg-ol_school">OL School name <span style="font-weight:400">(optional)</span></label><input id="reg-ol_school" name="ol_school" type="text" maxlength="120" value="' + esc(state.olSchool) + '"></div>' : '') +
         bestContactField() +
-      '</div>';
+      '</div>' + holdBox;
   }
 
   function viewPay() {
@@ -639,9 +678,13 @@
       '</div>';
     var action = '';
     if (funded()) {
-      action = '<button type="button" class="btn btn--gold" data-checkout' + busy + '>' + (state.busy ? 'Saving…' : 'Submit &amp; Hold My Spot' + (n === 1 ? '' : 's') + ' <span aria-hidden="true">→</span>') + '</button>' +
-        '<p class="reg-note">No payment today. ' + (n === 1 ? 'Your spot is' : 'Your spots are') + ' held while our support team contacts you about support and funding.</p>' +
-        '<p class="reg-note">If we attempt to reach you and don\'t hear back within 48 hours of our call, we will release your ' + (n === 1 ? 'spot' : 'spots') + '. You can always email <a href="mailto:support@livinglearningacademy.com">support@livinglearningacademy.com</a> to set up a call and rejoin if spots are still available.</p>';
+      var fkeys = fundedKids().map(kidKey), fn = state.items.filter(function (it) { return fkeys.indexOf(kidKey(it.child)) >= 0; }).length;
+      var others = kids().length > fkeys.length && fkeys.length > 0, holding = state.fundHold !== 'apply';
+      action = '<button type="button" class="btn btn--gold" data-checkout' + busy + '>' + (state.busy ? 'Saving…' : (holding ? 'Submit &amp; Hold ' + (fn === 1 ? 'Spot' : 'Spots') : 'Submit Funding Application') + (others ? ' &amp; Continue' : '') + ' <span aria-hidden="true">→</span>') + '</button>' +
+        (holding
+          ? '<p class="reg-note">No payment today. ' + (fn === 1 ? 'The spot is' : 'The spots are') + ' held while our support team contacts you about funding.</p>' +
+            '<p class="reg-note">If we attempt to reach you and don\'t hear back within 48 hours of our call, we will release ' + (fn === 1 ? 'the spot' : 'the spots') + '. You can always email <a href="mailto:support@livinglearningacademy.com">support@livinglearningacademy.com</a> to set up a call and rejoin if spots are still available.</p>'
+          : '<p class="reg-note">No spot is held, and nothing is owed. Our support team will contact you to help with funding approval.</p>');
     } else if (state.plan && state.method === 'card') {
       action = '<button type="button" class="btn btn--gold" data-checkout' + busy + '>' + (state.busy ? 'Opening secure checkout…' : 'Continue to Secure Checkout <span aria-hidden="true">→</span>') + '</button>' +
         '<p class="reg-note">Pay by debit or credit card through Square\'s secure checkout.</p>';
@@ -658,7 +701,7 @@
         '<div class="reg-seg reg-seg--plan">' +
           seg('plan', 'full', 'Pay in full', 'one payment') +
           seg('plan', 'monthly', 'Pay monthly (' + MONTHS + ' payments)', money(t.monthly) + ' per month · each course is 8 weeks') +
-          seg('plan', 'funding', 'Have funding', 'OL School, IEP, ASD or other') +
+          (state.fundedDone ? '' : seg('plan', 'funding', 'Have funding', 'OL School, IEP, ASD, Indigenous or other')) +
         '</div>' +
         '<p class="reg-bundle"><strong>Bundle &amp; Save:</strong> ' + ((state.householdPrior || 0) + state.items.length < 2 ? '10% off your 2nd course, 15% off your 3rd or more.' : '15% off your next course.') + ' <button type="button" class="reg-link" data-go="pick">Add another course <span aria-hidden="true">→</span></button></p>' +
         codeNote() +
@@ -700,7 +743,7 @@
   }
 
   function closing() {
-    return '<p class="reg-note" style="text-align:center"><strong>Know a family who would love LLA?</strong> You get $20 off your next course or program if they enter your name and email address in the referral box when they register for a course.</p>' +
+    return '<p class="reg-note" style="text-align:center"><strong>Know a family who would love LLA?</strong> When they register and add your name and email, you get $20 off a future LLA course, product or event.</p>' +
       '<div class="reg-more"><a class="btn btn--outline" href="/donate/">Donate to LLA</a><button type="button" class="btn btn--outline" data-go="pick">Register Another Child</button></div>';
   }
 
@@ -717,7 +760,8 @@
           '<p><span>Amount</span><strong>' + money(r.total) + ' <small style="font-weight:400">for the full term' + (r.code ? ', with code ' + esc(r.code) : '') + (r.discount ? (r.code ? ' and' : ', with') + ' your Bundle &amp; Save discount' : '') + '</small>' + '</strong></p>' +
           '<p><span>To</span><strong>' + esc(r.to || ETRANSFER_EMAIL) + '</strong></p>' +
           '<p><span>Message</span><strong>' + esc(r.message || '') + '</strong></p>' +
-        '</div><p class="reg-note">We\'ve emailed you these details too. Once your e-Transfer arrives, we\'ll email a thank-you with the address. More details will follow before the first class.</p></div>' : '') +
+        '</div><p class="reg-note">Please send one e-Transfer for the full amount. We\'ll also email you these details within about 10 minutes. Once your e-Transfer arrives, we\'ll email to confirm, and one week before class we\'ll send each child\'s course itinerary and the exact address.</p></div>' : '') +
+      (r.fundedKids && r.fundedKids.length ? '<p class="reg-note reg-hint"><strong>Separate registration email for ' + esc(joinNames(r.fundedKids)) + '.</strong> Funding registrations aren\'t included in this total.</p>' : '') +
       (r.support ? '<p class="reg-note reg-hint">Thank you for telling us about your child\'s support needs. Our support team will contact you at the time you chose.</p>' : '') +
       (names ? '<p style="text-align:center">Our mentors look forward to helping ' + esc(names) + ' build confidence, character and real-world skills!</p>' : '') +
       closing() +
@@ -748,8 +792,11 @@
         (r.support
           ? '<p style="color:var(--muted)">Because you told us your child has a disability or additional support needs, someone from our support team will contact you at the time you chose to talk about what helps your child do well, whether a support worker would help, your child\'s IEP goals if they have one, and the next steps for funding.</p></div>'
           : '<p style="color:var(--muted)">Because you\'re using ' + esc(r.fundingLabel || 'funding') + ', someone from our support team will contact you at the time you chose to talk about your child\'s IEP goals if they have one, and the next steps for funding.</p></div>') +
-      '<div class="reg-paycard"><p class="reg-label">Your ' + (r.count > 1 ? 'spots are' : 'spot is') + ' held while we connect</p>' +
-        '<p class="reg-note" style="margin:0">If we attempt to reach you and don\'t hear back within 48 hours of our call, we will release your ' + (r.count > 1 ? 'spots' : 'spot') + '. You can always email <a href="mailto:support@livinglearningacademy.com">support@livinglearningacademy.com</a> to set up a call and rejoin if spots are still available. We\'ve emailed you these details too.</p></div>' +
+      (r.hold === false
+        ? '<div class="reg-paycard"><p class="reg-label">No spot is held</p>' +
+          '<p class="reg-note" style="margin:0">Our support team will help you apply for funding approval. Once it\'s approved, you can register if spots are still available. We\'ll email you these details within about 10 minutes.</p></div>'
+        : '<div class="reg-paycard"><p class="reg-label">Your ' + (r.count > 1 ? 'spots are' : 'spot is') + ' held while we connect</p>' +
+          '<p class="reg-note" style="margin:0">Your child is welcome to start classes while funding is pending. If the funding is denied after they\'ve started, you\'re responsible for paying for the classes attended (' + esc(r.rate || '') + '), then you can choose to continue or withdraw. If we attempt to reach you and don\'t hear back within 48 hours of our call, we will release your ' + (r.count > 1 ? 'spots' : 'spot') + '. You can always email <a href="mailto:support@livinglearningacademy.com">support@livinglearningacademy.com</a> to set up a call and rejoin if spots are still available. We\'ll email you these details within about 10 minutes.</p></div>') +
       closing() +
       '</div>';
   }
@@ -907,8 +954,8 @@
     if (el('best_contact')) state.bestContact = el('best_contact').value.trim();
   }
   // What goes to support@ for the children with support needs (their answers were given on each child's form).
-  function supportDetails() {
-    var notes = supportKids().map(function (k) { return k.first + ' ' + k.last + ': ' + (k.supportNotes || ''); }).join(' | ');
+  function supportDetails(list) {
+    var notes = (list || supportKids()).map(function (k) { return k.first + ' ' + k.last + ': ' + (k.supportNotes || ''); }).join(' | ');
     return { types: [], notes: notes.slice(0, 600) };   // parents describe their child's needs in their own words
   }
   function checkout() {
@@ -919,11 +966,19 @@
     var isFunded = funded();
     if (state.busy || !state.items.length || !state.plan || (!isFunded && !state.method)) return;
     state.errors = {}; state.notice = '';
-    state.support = supportKids().length > 0;
+    // Funding: only the children using it go in this order; the others stay in the cart to pay for next.
+    var fkeys = isFunded ? fundedKids().map(kidKey) : null;
+    var sendItems = isFunded ? state.items.filter(function (it) { return fkeys.indexOf(kidKey(it.child)) >= 0; }) : state.items;
+    var supKids = supportKids().filter(function (k) { return !fkeys || fkeys.indexOf(kidKey(k)) >= 0; });
+    var holding = isFunded && state.fundHold !== 'apply';
+    state.support = supKids.length > 0;
     if (isFunded) {
+      if (!fkeys.length) state.errors.fund_kids = 'Please choose which children are using funding.';
       if (!state.fundingSource) state.errors.fundingSource = 'Please choose your funding.';
       if (state.bestContact.length < 3) state.errors.best_contact = 'Please tell us the best way and time to reach you.';
-      if (Object.keys(state.errors).length) { render(state.errors.fundingSource ? 'input[name="fundingSource"]' : 'input[name="best_contact"]'); return; }
+      if (holding && !state.holdAck) state.errors.hold_ack = 'Please check the box to agree, or choose to apply without holding a spot.';
+      var fe = state.errors;
+      if (Object.keys(fe).length) { render(fe.fund_kids ? 'input[name="fund_kid"]' : fe.fundingSource ? 'input[name="fundingSource"]' : fe.best_contact ? 'input[name="best_contact"]' : 'input[name="hold_ack"]'); return; }
     }
     if (!isFunded && state.method === 'etransfer' && !free) {
       var ef = dialog.querySelector('input[name="etransfer_from"]');
@@ -938,7 +993,8 @@
       state.errors.autopay_ack = 'Please check the box to agree to the automatic monthly payment.'; render('input[name="autopay_ack"]'); return;
     }
     var list = priced();
-    var summary = { kids: kids().map(function (k) { return k.first; }), count: list.length, total: totals().full + fundCents(), fund: fundCents(), support: state.support,
+    var summary = { kids: (isFunded ? fundedKids() : kids()).map(function (k) { return k.first; }), count: isFunded ? sendItems.length : list.length, total: totals().full + fundCents(), fund: fundCents(), support: state.support,
+      hold: !isFunded || holding, fundedKids: state.fundedDone ? state.fundedDone.kids : [], rate: isFunded ? rateText() : '',
       fundingLabel: isFunded ? fundingLabel(state.fundingSource) : '',
       discount: list.some(function (p) { return p.discount; }), to: ETRANSFER_EMAIL, notice: state.code ? state.codeNotice : '',
       message: list.map(function (p) { return (p.course.ref || p.course.name) + ' ' + p.item.child.first; }).join(', ') };
@@ -951,12 +1007,13 @@
     var body = {
       method: isFunded ? 'funding' : state.method, plan: isFunded ? 'full' : state.plan, fund_cents: isFunded ? 0 : fundCents(), policy_ack: true,
       autopay_ack: !isFunded && state.plan === 'monthly', autopay_ack_text: !isFunded && state.plan === 'monthly' ? autopayText(totals()) : '', source: location.pathname.slice(0, 40),
-      support: state.support || isFunded ? { needs: state.support, types: state.support ? supportDetails().types : [],
+      support: state.support || isFunded ? { needs: state.support, types: [],
         funding_source: isFunded ? state.fundingSource : 'self-pay', ol_school: isFunded && state.fundingSource === 'ol-school' ? state.olSchool : '',
-        notes: state.support ? supportDetails().notes : '', best_contact: state.bestContact } : { needs: false },
+        notes: state.support ? supportDetails(supKids).notes : '', best_contact: state.bestContact,
+        hold_spot: isFunded ? holding : undefined, hold_ack: holding && state.holdAck, hold_ack_text: holding ? holdAckText() : '' } : { needs: false },
       referred_by: state.referred_by, referrer_email: state.referrer_email, discount_code: priced().some(function (p) { return p.byCode; }) ? state.code : '', etransfer_from: !isFunded && state.method === 'etransfer' ? state.etransfer_from : '',
       family: { parent_name: f.parent_name, email: f.email, phone: f.phone, street_address: f.street_address, city: f.city, province: f.province, postal_code: f.postal_code },
-      items: state.items.map(function (it) {
+      items: sendItems.map(function (it) {
         return { course_id: it.course, child_first_name: it.child.first, child_last_name: it.child.last, child_age: it.child.age, child_gender: it.child.gender };
       })
     };
@@ -975,7 +1032,24 @@
         if (res.ok && j.checkout_url) { location.href = j.checkout_url; return; }   // card: Square, then back to ?order=
         state.busy = false;
         if (res.ok && j.method === 'funding') {
-          state.result = summary; clearCart(); loadSpots();
+          loadSpots();
+          var sent = (body.items || []).map(function (i) { return (i.child_first_name + '|' + i.child_last_name).toLowerCase(); });
+          var rest = state.items.filter(function (it) { return sent.indexOf(kidKey(it.child)) < 0; });
+          if (rest.length) {
+            // Some children are paying: keep them in the cart and go on to payment for them.
+            state.fundedDone = { kids: summary.kids, hold: summary.hold };
+            state.items = rest; state.plan = ''; state.method = ''; state.fundKids = []; state.holdAck = false; state.householdKey = '';
+            persist();
+            state.busy = true; render();
+            checkHousehold().then(function () {
+              var many = summary.kids.length > 1;
+              state.busy = false; state.step = 'pay';
+              state.notice = esc(joinNames(summary.kids)) + '\'s funding ' + (many ? 'registrations are' : 'registration is') + ' in. We\'ll email you about ' + (many ? 'them' : 'it') + ' separately. Now choose how to pay for ' + esc(joinNames(kids().map(function (k) { return k.first; }))) + '.';
+              render();
+            });
+            return;
+          }
+          state.result = summary; clearCart();
           state.step = 'support'; render(); return;
         }
         if (res.ok && j.method === 'etransfer') {
@@ -1069,10 +1143,25 @@
       overlay.scrollTop = ka;
       return;
     }
+    // Funding: which children, hold or apply only, and the agreement.
+    if (r.name === 'fund_kid' || r.name === 'hold_ack' || r.name === 'fundHold') {
+      readSupport();
+      if (r.name === 'fund_kid') {
+        var at = state.fundKids.indexOf(r.value);
+        if (r.checked && at < 0) state.fundKids.push(r.value); else if (!r.checked && at >= 0) state.fundKids.splice(at, 1);
+        delete state.errors.fund_kids; state.holdAck = false;
+      } else if (r.name === 'hold_ack') { state.holdAck = r.checked; delete state.errors.hold_ack; }
+      else { state.fundHold = r.value; state.holdAck = false; delete state.errors.hold_ack; }
+      var kf = overlay.scrollTop;
+      render(r.name === 'fundHold' ? 'input[name="fundHold"]:checked' : 'input[name="' + r.name + '"]');
+      overlay.scrollTop = kf;
+      return;
+    }
     if (r.type !== 'radio' || (r.name !== 'plan' && r.name !== 'method')) return;
     readSupport();
     state[r.name] = r.value;
     if (r.name === 'plan') state.method = r.value === 'monthly' ? 'card' : '';
+    if (r.name === 'plan' && r.value === 'funding') { state.fundKids = kids().map(kidKey); state.holdAck = false; }
     var top = overlay.scrollTop;
     render('input[name="' + r.name + '"]:checked');
     overlay.scrollTop = top;
