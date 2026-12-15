@@ -29,6 +29,22 @@
     </fieldset>
 
     <fieldset class="form-section">
+      <legend class="form-section__title">When you could teach</legend>
+      <fieldset class="field">
+        <legend>Which days are you available to instruct? <span class="req" aria-hidden="true">*</span></legend>
+        <span class="hint">Tick all that apply.</span>
+        <div class="choices choices--row" data-options="WEEKDAYS" data-name="weekdays"></div>
+        <p class="error" data-error-for="weekdays" hidden></p>
+      </fieldset>
+      <fieldset class="field">
+        <legend>What times are you available? <span class="req" aria-hidden="true">*</span></legend>
+        <span class="hint">Tick all that apply.</span>
+        <div class="choices" data-options="TIMES" data-name="times"></div>
+        <p class="error" data-error-for="times" hidden></p>
+      </fieldset>
+    </fieldset>
+
+    <fieldset class="form-section">
       <legend class="form-section__title">A little more about you</legend>
       <div class="field">
         <label for="experience">Tell us about your experience <span class="req" aria-hidden="true">*</span></label>
