@@ -44,6 +44,8 @@ alter table public.submissions
   add column if not exists schooling         text[] not null default '{}',
   add column if not exists formats           text[] not null default '{}',
   add column if not exists weekdays          text[] not null default '{}',
+  add column if not exists times             text[] not null default '{}',
+  add column if not exists schooling_other   text,
   add column if not exists learn_wish        text,
   add column if not exists values_gap        text,
   -- mentor form
@@ -100,9 +102,10 @@ declare
     ['submissions','privacy_consent_given',    $c$privacy_consent = true$c$],
     ['submissions','consent_version_valid',    $c$char_length(consent_version) between 1 and 20$c$],
     ['submissions','source_valid',             $c$source is null or char_length(source) <= 40$c$],
-    ['submissions','schooling_allowed',        $c$schooling <@ array['public','homeschool','private','alternative']$c$],
+    ['submissions','schooling_allowed',        $c$schooling <@ array['public','homeschool','private','faith','alternative','other']$c$],
     ['submissions','formats_allowed',          $c$formats <@ array['in-person','online','hands-on','weekdays','weekend']$c$],
-    ['submissions','weekdays_allowed',         $c$weekdays <@ array['mon','tue','wed','thu','fri']$c$],
+    ['submissions','weekdays_allowed',         $c$weekdays <@ array['mon','tue','wed','thu','fri','sat','sun']$c$],
+    ['submissions','times_allowed',            $c$times <@ array['morning','afternoon','late-afternoon','evening','flexible']$c$],
     ['submissions','skills_allowed',           'skills <@ ' || interest_list],
     ['submissions','interests_allowed',        'interests <@ ' || interest_list],
     ['submissions','requested_allowed',        'requested <@ ' || interest_list],
@@ -114,7 +117,7 @@ declare
     ['submissions','text_lengths',             $c$coalesce(char_length(learn_wish),0) <= 2000 and coalesce(char_length(values_gap),0) <= 2000
                                                   and coalesce(char_length(motivation),0) <= 2000 and coalesce(char_length(event_request),0) <= 2000
                                                   and coalesce(char_length(about_you),0) <= 2000 and coalesce(char_length(message),0) <= 2000
-                                                  and coalesce(char_length(skills_other),0) <= 200 and coalesce(char_length(requested_other),0) <= 200
+                                                  and coalesce(char_length(skills_other),0) <= 200 and coalesce(char_length(schooling_other),0) <= 200 and coalesce(char_length(requested_other),0) <= 200
                                                   and coalesce(char_length(organization_name),0) <= 120 and coalesce(char_length(staff_notes),0) <= 5000$c$],
     ['submissions','students_range',           $c$expected_students is null or expected_students between 1 and 1000$c$],
     -- each form's required answers
@@ -166,7 +169,7 @@ alter table public.submission_children enable row level security;
 revoke all on public.submissions, public.submission_children from anon, authenticated;
 
 grant insert (id, form_type, full_name, email, phone, sms_opt_in, postal_code, city, province, notify_events,
-              updates_opt_in, privacy_consent, consent_version, source, schooling, formats, weekdays, learn_wish, values_gap,
+              updates_opt_in, privacy_consent, consent_version, source, schooling, schooling_other, formats, weekdays, times, learn_wish, values_gap,
               skills, skills_other, motivation, has_children, communities, teen_permission, interests, event_request,
               help_types, availability, about_you, requested, requested_other, expected_students, organization_type,
               organization_name, message)
@@ -204,7 +207,8 @@ select s.created_at, s.form_type, s.full_name, s.email, s.phone, s.sms_opt_in, s
        s.communities, s.teen_permission, s.interests, s.event_request,
        s.help_types, s.availability, s.about_you,
        s.requested, s.requested_other, s.expected_students, s.organization_type, s.organization_name, s.message,
-       s.id
+       s.id,
+       s.schooling_other, s.times
 from public.submissions s
 order by s.created_at desc;
 
