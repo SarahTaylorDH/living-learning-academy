@@ -26,7 +26,7 @@ create table if not exists public.survey_responses (
   constraint survey_student_needs_ok check (respondent <> 'student' or student_ok),
   constraint survey_follow_up_needs_email check (not wants_follow_up or email is not null),
   constraint survey_ages_allowed check (ages <@ array['6-8','9-11','12-14','15-18']),
-  constraint survey_schooling_allowed check (schooling <@ array['public','homeschool','private','alternative']),
+  constraint survey_schooling_allowed check (schooling <@ array['public','homeschool','private','faith','alternative','other']),
   constraint survey_formats_allowed check (formats <@ array['in-person','online','hands-on']),
   constraint survey_days_allowed check (days <@ array['weekdays','evenings','weekends','occasional']),
   constraint survey_topics_allowed check (topics <@ array['critical-thinking-debate','finance-entrepreneurship','public-speaking','impact-community','faith-freedom','culture-identity','civics-citizenship','creative-arts-media','survival-nature','farming-food','build-serve','self-defence','music-dance','dance-character','film-television','journalism-media','beauty-character','etiquette-character','firearm-safety','fitness-character'])
