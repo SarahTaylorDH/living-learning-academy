@@ -123,7 +123,7 @@ Deno.serve(async (req) => {
       applied_discounts: g.price_cents < g.value_cents ? [{ discount_uid: 'promo' }] : undefined,
     }];
     if (g.fund_cents > 0) lines.push({
-      name: 'Enrollment Fund gift (helps a low-income child enroll; not tax-deductible)',
+      name: "Enrollment Fund gift (helps a family who couldn't otherwise afford it; not tax-deductible)",
       quantity: '1',
       base_price_money: { amount: g.fund_cents, currency: 'CAD' },
     });
