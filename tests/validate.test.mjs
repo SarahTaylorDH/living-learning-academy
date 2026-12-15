@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import {
   validateSubmission, normalizePostal, normalizePhone, INTERESTS, COURSES, PROGRAMS,
-  AGE_RANGES, GENDERS, SCHOOLING, FORMATS, WEEKDAYS, COMMUNITIES, HELP_TYPES, AVAILABILITY, ORG_TYPES, PROVINCES,
+  AGE_RANGES, GENDERS, SCHOOLING, FORMATS, WEEKDAYS, TIMES, COMMUNITIES, HELP_TYPES, AVAILABILITY, ORG_TYPES, PROVINCES,
 } from '../src/assets/js/validate.mjs';
 import { buildConfirmationEmail } from '../supabase/functions/send-confirmation/templates.js';
 
@@ -24,7 +24,8 @@ test('postal codes and phone numbers are normalised', () => {
 test('parent form: contact, several children and tidy data', () => {
   const { data, children, errors } = validateSubmission('parent', {
     ...contact, phone: '403-555-1234', sms_opt_in: true,
-    formats: ['weekdays', 'online'], weekdays: ['mon', 'wed', 'sun'],
+    formats: ['online'], weekdays: ['mon', 'wed', 'sun', 'xyz'], times: ['morning', 'evening', 'midnight'],
+    schooling: ['homeschool', 'other'], schooling_other: ' Online  school ',
     children: [{ age_range: '9-11', gender: 'female', interests: ['public-speaking', 'farming-food', 'bogus'] }, { age_range: '12-14', gender: 'male', interests: [] }],
   });
   assert.deepEqual(errors, {});
@@ -37,7 +38,10 @@ test('parent form: contact, several children and tidy data', () => {
   assert.equal(children.length, 2);
   assert.deepEqual(children[0].interests, ['public-speaking', 'farming-food']);
   assert.equal(children[1].gender, 'male');
-  assert.deepEqual(data.weekdays, ['mon', 'wed']);
+  assert.deepEqual(data.weekdays, ['mon', 'wed', 'sun']);
+  assert.deepEqual(data.times, ['morning', 'evening']);
+  assert.equal(data.schooling_other, 'Online school');
+  assert.equal(validateSubmission('parent', { ...contact, children: [{ age_range: '6-8', gender: 'male' }], schooling_other: 'ignored' }).data.schooling_other, null);
 });
 
 test('parent form needs at least one child with an age group and gender (male or female)', () => {
@@ -46,11 +50,10 @@ test('parent form needs at least one child with an age group and gender (male or
   assert.ok(e['children.0.age_range']); assert.ok(e['children.0.gender']);
 });
 
-test('choosing weekdays requires picking the days', () => {
+test('families: days and times are optional', () => {
   const kid = [{ age_range: '6-8', gender: 'male' }];
-  assert.ok(validateSubmission('parent', { ...contact, children: kid, formats: ['weekdays'] }).errors.weekdays);
-  assert.deepEqual(validateSubmission('parent', { ...contact, children: kid, formats: ['weekdays'], weekdays: ['fri'] }).errors, {});
-  assert.deepEqual(validateSubmission('parent', { ...contact, children: kid, formats: ['online'], weekdays: ['fri'] }).data.weekdays, []);
+  assert.deepEqual(validateSubmission('parent', { ...contact, children: kid }).errors, {});
+  assert.deepEqual(validateSubmission('parent', { ...contact, children: kid, weekdays: ['sat'], times: ['flexible'] }).errors, {});
 });
 
 test('text consent is ignored without a phone number; privacy consent is required', () => {
@@ -59,12 +62,15 @@ test('text consent is ignored without a phone number; privacy consent is require
   assert.ok(validateSubmission('volunteer', { ...contact, privacy_consent: false, help_types: ['events'] }).errors.privacy_consent);
 });
 
-test('mentor form needs skills, a reason and a phone; "other" needs a description', () => {
+test('mentor form needs skills, days, times, a reason and a phone; "other" needs a description', () => {
   assert.ok(validateSubmission('mentor', { ...contact }).errors.skills);
   assert.ok(validateSubmission('mentor', { ...contact, skills: ['build-serve'] }).errors.motivation);
   assert.ok(validateSubmission('mentor', { ...contact, skills: ['build-serve'], experience: 'Coach', motivation: 'x' }).errors.phone);
   assert.ok(validateSubmission('mentor', { ...contact, phone: '4035551234', skills: ['other'], experience: 'Coach', motivation: 'I love it' }).errors.skills_other);
-  const ok = validateSubmission('mentor', { ...contact, phone: '4035551234', skills: ['build-serve', 'other'], skills_other: 'Welding', experience: 'Welder 10 years', motivation: 'I love it', has_children: true });
+  assert.ok(validateSubmission('mentor', { ...contact, phone: '4035551234', skills: ['build-serve'], experience: 'Coach', motivation: 'I love it' }).errors.weekdays);
+  assert.ok(validateSubmission('mentor', { ...contact, phone: '4035551234', skills: ['build-serve'], experience: 'Coach', motivation: 'I love it', weekdays: ['tue'] }).errors.times);
+  const ok = validateSubmission('mentor', { ...contact, phone: '4035551234', skills: ['build-serve', 'other'], skills_other: 'Welding', experience: 'Welder 10 years', motivation: 'I love it', has_children: true, weekdays: ['tue', 'sat'], times: ['evening'] });
+  assert.deepEqual(ok.data.weekdays, ['tue', 'sat']);
   assert.deepEqual(ok.errors, {});
   assert.equal(ok.data.has_children, true);
   assert.ok(validateSubmission('mentor', { ...contact, skills: ['build-serve'], motivation: 'x' }).errors.experience);
@@ -105,6 +111,7 @@ test('the database accepts exactly the options the website offers', () => {
   assert.deepEqual(rule('schooling_allowed'), keys(SCHOOLING));
   assert.deepEqual(rule('formats_allowed'), keys(FORMATS));
   assert.deepEqual(rule('weekdays_allowed'), keys(WEEKDAYS));
+  assert.deepEqual(rule('times_allowed'), keys(TIMES));
   assert.deepEqual(rule('communities_allowed'), keys(COMMUNITIES));
   assert.deepEqual(rule('help_types_allowed'), keys(HELP_TYPES));
   assert.deepEqual(rule('availability_allowed'), keys(AVAILABILITY));
