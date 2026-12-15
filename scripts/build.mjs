@@ -136,6 +136,7 @@ ${meta.noindex ? '<meta name="robots" content="noindex">\n' : ''}<link rel="cano
 <link rel="stylesheet" href="/assets/css/site.css">
 ${meta.preload ? meta.preload.map(p => `<link rel="preload" as="image" href="${p}" fetchpriority="high">`).join('\n') + '\n' : ''}<script src="/assets/js/config.js" defer></script>
 <script src="/assets/js/site.js" defer></script>
+<script src="/assets/js/promo.js" defer></script>
 ${(meta.scripts || []).map(s => `<script type="module" src="${s}"></script>`).join('\n')}
 </head>
 <body class="${esc(meta.bodyClass || '')}">
