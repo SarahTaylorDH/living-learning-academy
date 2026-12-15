@@ -1,0 +1,80 @@
+<!--{"title":"Gift Cards","description":"Give the gift of skills for life: Living Learning Academy gift cards for courses, camps, events and curriculum. No expiry.","path":"/gift-cards/","scripts":["/assets/js/gift-cards.js"]}-->
+
+<link rel="stylesheet" href="/assets/css/gift-cards.css">
+<section class="gc-hero gc-snow">
+  <h1>🎁 Not another toy</h1>
+  <p class="gc-hero__sub" data-gc="sub">Give the gift of skills for life</p>
+  <p class="gc-pill" data-gc="promo-pill" hidden></p>
+</section>
+
+<div class="gc-wrap">
+  <form class="gc-form" id="gc-form" novalidate>
+    <div class="form-status form-status--error" id="gc-error" role="alert" hidden></div>
+    <input type="text" name="website" class="gc-hp" tabindex="-1" autocomplete="off" aria-hidden="true">
+
+    <h2>1. Choose an amount</h2>
+    <p class="gc-hint">Use it toward any LLA course, camp, event or curriculum. No expiry.</p>
+    <div class="gc-amts" role="radiogroup" aria-label="Gift card amount">
+      <label class="gc-amt"><input type="radio" name="value" value="100"><span class="gc-amt__v">$100</span><span class="gc-amt__p" data-pay="100"></span></label>
+      <label class="gc-amt"><input type="radio" name="value" value="150"><span class="gc-amt__v">$150</span><span class="gc-amt__p" data-pay="150"></span></label>
+      <label class="gc-amt"><input type="radio" name="value" value="200"><span class="gc-amt__v">$200</span><span class="gc-amt__p" data-pay="200"></span></label>
+      <label class="gc-amt gc-amt--star"><span class="gc-star">⭐ Most popular</span><input type="radio" name="value" value="280" checked><span class="gc-amt__v">$280</span><span class="gc-amt__p" data-pay="280"></span><span class="gc-amt__why">Covers a typical course</span></label>
+      <label class="gc-amt"><input type="radio" name="value" value="other"><span class="gc-amt__v gc-amt__v--sm">Other</span><span class="gc-amt__p">$100 to $600</span></label>
+    </div>
+    <div class="field gc-other" id="gc-other" hidden>
+      <label for="gc-other-amt">Gift card amount (whole dollars, $100 to $600)</label>
+      <input type="number" id="gc-other-amt" name="other_value" min="100" max="600" step="1" inputmode="numeric">
+    </div>
+
+    <h2>2. Make it personal</h2>
+    <div class="gc-row">
+      <div class="field"><label for="gc-to">To</label><input type="text" id="gc-to" name="to_name" maxlength="80" required></div>
+      <div class="field"><label for="gc-from">From</label><input type="text" id="gc-from" name="from_name" maxlength="80" required></div>
+    </div>
+    <div class="field"><label for="gc-msg">Message <span class="gc-opt">(optional)</span></label><textarea id="gc-msg" name="message" maxlength="300" rows="2"></textarea></div>
+
+    <h2>3. Where should we send it?</h2>
+    <fieldset class="field">
+      <legend class="gc-sr">Delivery</legend>
+      <label class="gc-radio"><input type="radio" name="deliver_to" value="buyer" checked> Email it to me to print or forward</label>
+      <label class="gc-radio"><input type="radio" name="deliver_to" value="recipient"> Email it straight to the recipient on a date I choose, like Christmas morning</label>
+    </fieldset>
+    <div class="gc-row" id="gc-recipient" hidden>
+      <div class="field"><label for="gc-remail">Recipient’s email</label><input type="email" id="gc-remail" name="recipient_email" maxlength="200"></div>
+      <div class="field"><label for="gc-date">Send it on</label><input type="date" id="gc-date" name="send_on"></div>
+    </div>
+    <div class="gc-row">
+      <div class="field"><label for="gc-name">Your name</label><input type="text" id="gc-name" name="buyer_name" maxlength="120" autocomplete="name" required></div>
+      <div class="field"><label for="gc-email">Your email</label><input type="email" id="gc-email" name="buyer_email" maxlength="200" autocomplete="email" required></div>
+    </div>
+
+    <div class="gc-donate">
+      <h3>💛 Help another child climb</h3>
+      <p>Add a gift toward a course for a child whose family couldn’t otherwise afford it.</p>
+      <div class="gc-chips" role="radiogroup" aria-label="Gift to help another child">
+        <label class="gc-chip"><input type="radio" name="fund" value="10"> $10</label>
+        <label class="gc-chip"><input type="radio" name="fund" value="25"> $25</label>
+        <label class="gc-chip"><input type="radio" name="fund" value="50"> $50</label>
+        <label class="gc-chip"><input type="radio" name="fund" value="other"> Other</label>
+        <label class="gc-chip"><input type="radio" name="fund" value="0"> Not this time</label>
+      </div>
+      <div class="field gc-other" id="gc-fund-other" hidden>
+        <label for="gc-fund-amt">Gift amount (whole dollars)</label>
+        <input type="number" id="gc-fund-amt" min="1" max="1000" step="1" inputmode="numeric">
+      </div>
+      <p class="gc-small">Gifts to help another child are not tax-deductible.</p>
+    </div>
+
+    <div class="gc-sum" aria-live="polite">
+      <div><span>Gift card value</span><span data-sum="value"></span></div>
+      <div class="gc-sum__save" data-sum="save-row" hidden><span data-sum="save-label"></span><span data-sum="save"></span></div>
+      <div data-sum="fund-row" hidden><span>Help another child climb</span><span data-sum="fund"></span></div>
+      <div class="gc-sum__tot"><span>You pay</span><span data-sum="total"></span></div>
+    </div>
+
+    <button type="submit" class="gc-pay" id="gc-pay">Pay and send my gift card</button>
+    <p class="gc-pay2">Secure card payment by Square. Prefer e-Transfer? Email <a href="mailto:info@livinglearningacademy.com">info@livinglearningacademy.com</a></p>
+
+    <p class="gc-terms">No expiry. Can be used toward any upcoming LLA course, camp, event or curriculum. In-person activities are currently offered in Greater Vancouver and the Fraser Valley. <span data-gc="promo-terms"></span>Gift cards can be used like cash on any LLA registration. Not redeemable for cash.</p>
+  </form>
+</div>
