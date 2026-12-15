@@ -33,7 +33,7 @@ export const COURSES = {
   'public-speaking': { name: 'Public Speaking & Influence', desc: 'Speak clearly, communicate courageously and influence with integrity.' },
   'impact-community': { name: 'Impact & Community', desc: 'Put compassion and leadership into action through service.' },
   'faith-freedom': { name: 'Faith & Discipleship', desc: 'Understand and defend the Christian faith, and grow as a follower of Christ in God’s will.' },
-  'culture-identity': { name: 'Culture & Identity', desc: 'Explore identity and culture through conservative principles, traditional values and a Christian worldview.' },
+  'culture-identity': { name: 'Culture & Traditional Values', desc: 'Explore identity and culture through conservative principles, traditional values and a Christian worldview.' },
   'civics-citizenship': { name: 'Civics, Freedom & Rights', desc: 'Explore freedom in Christ, where our rights come from, how government works and your role in Canada’s future.' },
 };
 
