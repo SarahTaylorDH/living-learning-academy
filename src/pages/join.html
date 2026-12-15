@@ -49,12 +49,26 @@
 
     <fieldset class="form-section">
       <legend class="form-section__title">Tell us more <span class="optional">(optional)</span></legend>
-      <fieldset class="field"><legend>How are your children schooled today?</legend><div class="choices" data-options="SCHOOLING" data-name="schooling"></div></fieldset>
-      <fieldset class="field"><legend>When and how could your children take part?</legend><div class="choices" data-options="FORMATS" data-name="formats"></div></fieldset>
-      <fieldset class="field" data-show-when="formats=weekdays" hidden>
-        <legend>Which weekdays are your children free?</legend>
+      <fieldset class="field">
+        <legend>How are your children schooled today?</legend>
+        <span class="hint">Tick all that apply.</span>
+        <div class="choices" data-options="SCHOOLING" data-name="schooling"></div>
+        <div class="field" data-show-when="schooling=other" hidden>
+          <label for="schooling_other">How else are they schooled?</label>
+          <input id="schooling_other" name="schooling_other" type="text" maxlength="200">
+        </div>
+      </fieldset>
+      <fieldset class="field"><legend>How could your children take part?</legend><div class="choices" data-options="FORMAT_CHOICES" data-name="formats"></div></fieldset>
+      <fieldset class="field">
+        <legend>Which days could your children attend?</legend>
+        <span class="hint">Tick all that apply.</span>
         <div class="choices choices--row" data-options="WEEKDAYS" data-name="weekdays"></div>
         <p class="error" data-error-for="weekdays" hidden></p>
+      </fieldset>
+      <fieldset class="field">
+        <legend>What time of day works best?</legend>
+        <span class="hint">Tick all that apply.</span>
+        <div class="choices" data-options="TIMES" data-name="times"></div>
       </fieldset>
       <div class="field">
         <label for="learn_wish">What would you love your children to learn?</label>
