@@ -16,10 +16,14 @@ export const PROVINCES = {
 
 export const AGE_RANGES = { '6-8': 'Ages 6–8', '9-11': 'Ages 9–11', '12-14': 'Ages 12–14', '15-18': 'Ages 15–18' };
 
-export const SCHOOLING = { public: 'Public school', homeschool: 'Homeschool', private: 'Private or faith-based school', alternative: 'Alternative school or co-op' };
+export const SCHOOLING = { public: 'Public school', homeschool: 'Homeschool / Home learner', private: 'Private school', faith: 'Faith-based school', alternative: 'Alternative school or co-op', other: 'Other' };
 
 export const FORMATS = { 'in-person': 'In person', online: 'Online courses & at-home workbooks (when available)', 'hands-on': 'Day camps', weekdays: 'Weekdays', weekend: 'Weekends' };
-export const WEEKDAYS = { mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday' };
+// What the parent form offers today. "weekdays" and "weekend" are retired from the form (days are now asked
+// separately) but stay in FORMATS so earlier sign-ups remain valid.
+export const FORMAT_CHOICES = { 'in-person': 'In person', online: 'Online courses & at-home workbooks (when available)', 'hands-on': 'Day camps' };
+export const WEEKDAYS = { mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday', sun: 'Sunday' };
+export const TIMES = { morning: 'Morning (9 am – 12 pm)', afternoon: 'Afternoon (12 – 3 pm)', 'late-afternoon': 'Late afternoon (3 – 6 pm)', evening: 'Evening (6 – 9 pm)', flexible: 'Flexible, any time works' };
 export const GENDERS = { male: 'Male', female: 'Female' };
 
 // Courses and Hands-On Programs, exactly as listed on the Courses & Experiences page.
@@ -62,7 +66,7 @@ export const AVAILABILITY = { weekdays: 'Weekdays', evenings: 'Evenings', weeken
 export const ORG_TYPES = { 'family-group': 'A group of families', church: 'Church', school: 'School', 'homeschool-co-op': 'Homeschool co-op', other: 'Other' };
 
 /** Option lists the HTML forms can render by name: <div data-options="AGE_RANGES">. */
-export const OPTION_LISTS = { PROVINCES, AGE_RANGES, GENDERS, SCHOOLING, FORMATS, WEEKDAYS, INTERESTS, COURSE_OPTIONS, PROGRAM_OPTIONS, COMMUNITIES, HELP_TYPES, AVAILABILITY, ORG_TYPES };
+export const OPTION_LISTS = { PROVINCES, AGE_RANGES, GENDERS, SCHOOLING, FORMATS, FORMAT_CHOICES, WEEKDAYS, TIMES, INTERESTS, COURSE_OPTIONS, PROGRAM_OPTIONS, COMMUNITIES, HELP_TYPES, AVAILABILITY, ORG_TYPES };
 
 // ------------------------------------------------------------------ helpers
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -145,9 +149,12 @@ export function validateSubmission(formType, input) {
       if (!(c.gender in GENDERS)) errors[`children.${i}.gender`] = 'Please choose male or female.';
     });
     data.schooling = pick(input.schooling, SCHOOLING);
+    data.schooling_other = data.schooling.includes('other') ? clean(input.schooling_other).slice(0, 200) || null : null;
     data.formats = pick(input.formats, FORMATS);
-    data.weekdays = data.formats.includes('weekdays') ? pick(input.weekdays, WEEKDAYS) : [];
-    if (data.formats.includes('weekdays') && !data.weekdays.length) errors.weekdays = 'Please choose which weekdays work for you.';
+    data.weekdays = pick(input.weekdays, WEEKDAYS);
+    data.times = pick(input.times, TIMES);
+    // Earlier version of the form: "Weekdays" needed at least one day picked.
+    if (data.formats.includes('weekdays') && !data.weekdays.length) errors.weekdays = 'Please choose which days work for you.';
     longText(data, errors, 'learn_wish', input.learn_wish);
     longText(data, errors, 'values_gap', input.values_gap);
   }
@@ -166,6 +173,10 @@ export function validateSubmission(formType, input) {
     if (!why) errors.motivation = 'Telling us why you’d like to teach is required.';
     else if (why.length > 950) errors.motivation = 'Please keep this under 950 characters.';
     data.motivation = `Experience:\n${experience}\n\nWhy I’d like to teach:\n${why}`;
+    data.weekdays = pick(input.weekdays, WEEKDAYS);
+    data.times = pick(input.times, TIMES);
+    if (!data.weekdays.length) errors.weekdays = 'Please choose the days you could teach.';
+    if (!data.times.length) errors.times = 'Please choose the times you could teach.';
     data.has_children = yes(input.has_children);
     if (!data.phone && !errors.phone) errors.phone = 'Please enter a phone number so we can reach you.';
   }
