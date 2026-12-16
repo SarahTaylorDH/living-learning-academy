@@ -45,11 +45,35 @@
       + (c.message ? '<div class="gc-card__note">“' + esc(c.message) + '”</div>' : '')
       + '<div class="gc-card__code"><div>Gift code<b>' + esc(c.code) + '</b></div><div style="text-align:right">Certificate No.<b style="font-size:18px">' + esc(c.cert_no) + '</b></div></div>'
       + '<div class="gc-card__how"><b>How to use it:</b> choose a course at livinglearningacademy.com and enter the gift code at registration, or email info@livinglearningacademy.com. Any balance left stays on the card for next time.</div>'
-      + '<div class="gc-card__fine">No expiry. Can be used toward any upcoming LLA course, camp, event or curriculum. In-person activities are currently offered in Greater Vancouver and the Fraser Valley. Not redeemable for cash.</div>'
+      + '<div class="gc-card__fine">No expiry. Good toward LLA courses, events and curriculum, as available. Not redeemable for cash.</div>'
       + '</div>';
   }
   function idFromUrl() { var m = location.search.match(/[?&]id=([0-9a-f-]{36})/); return m ? m[1] : ''; }
   document.addEventListener('click', function (e) { if (e.target.closest('[data-gc="print"]')) window.print(); });
+
+  // Links from the gift card emails: &print=1 prints the card; &share=text opens the phone's text app
+  // with a ready-made message (email apps don't reliably allow sms: links inside emails).
+  function shareOrPrint(id) {
+    if (/[?&]print=1/.test(location.search)) { setTimeout(function () { window.print(); }, 400); return; }
+    if (!/[?&]share=text/.test(location.search)) return;
+    var link = location.origin + '/gift-cards/card/?id=' + id;
+    var msg = '🎁 I got you a gift card to Living Learning Academy! Open it here: ' + link;
+    var sms = 'sms:?&body=' + encodeURIComponent(msg);
+    var bar = document.createElement('div');
+    bar.className = 'gc-share';
+    bar.innerHTML = '<p><b>Text this gift card</b></p>'
+      + '<a class="gc-pay gc-pay--inline" href="' + esc(sms) + '">Open my text messages</a> '
+      + '<button type="button" class="gc-pay gc-pay--inline gc-share__copy">Copy the message</button>'
+      + '<p class="gc-share__note" aria-live="polite"></p>';
+    slot.parentNode.insertBefore(bar, slot);
+    bar.querySelector('.gc-share__copy').addEventListener('click', function () {
+      var note = bar.querySelector('.gc-share__note');
+      (navigator.clipboard ? navigator.clipboard.writeText(msg) : Promise.reject()).then(function () {
+        note.textContent = 'Copied. Paste it into any text or chat.';
+      }).catch(function () { note.textContent = msg; });
+    });
+    if (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) location.href = sms;
+  }
 
   // ---------- Printable card page ----------
   var slot = document.getElementById('gc-card-slot');
@@ -59,6 +83,7 @@
     call({ action: 'card', id: pid }).then(function (j) {
       if (!j.card || j.card.status !== 'paid') { slot.innerHTML = '<p>We couldn’t find a paid gift card for this link. Questions? Email info@livinglearningacademy.com.</p>'; return; }
       slot.innerHTML = cardHtml(j.card);
+      shareOrPrint(pid);
     }).catch(function () { slot.innerHTML = '<p>Sorry, we couldn’t load the gift card. Please try again in a minute.</p>'; });
     return;
   }
@@ -121,6 +146,7 @@
     fundBox.hidden = (form.querySelector('input[name="fund"]:checked') || {}).value !== 'other';
     var toRecipient = (form.querySelector('input[name="deliver_to"]:checked') || {}).value === 'recipient';
     recip.hidden = !toRecipient;
+    form.recipient_email2.required = toRecipient;
     if (toRecipient && !dateIn.value) dateIn.value = bcToday() <= '2026-12-25' ? '2026-12-25' : bcToday();
     var v = valueCents(), f = fundCents(), price = priceFor(v);
     var q = function (k) { return form.querySelector('[data-sum="' + k + '"]'); };
@@ -165,9 +191,14 @@
     if (!get('from_name')) return showError('Please add who it’s from.', form.from_name);
     var toRecipient = get('deliver_to') === 'recipient';
     var emailOk = function (s) { return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(s); };
+    // Confirm-email checks, same as registration (capitals don't matter).
+    var sameEmail = function (a, b) { return get(a).toLowerCase() === get(b).toLowerCase(); };
+    var NO_MATCH = 'The two email addresses don\'t match.';
     if (toRecipient && !emailOk(get('recipient_email'))) return showError('Please add the recipient’s email address.', form.recipient_email);
+    if (toRecipient && !sameEmail('recipient_email', 'recipient_email2')) return showError(NO_MATCH, form.recipient_email2);
     if (!get('buyer_name')) return showError('Please add your name.', form.buyer_name);
     if (!emailOk(get('buyer_email'))) return showError('Please add your email address, so we can send you the gift card.', form.buyer_email);
+    if (!sameEmail('buyer_email', 'buyer_email2')) return showError(NO_MATCH, form.buyer_email2);
     if ((form.querySelector('input[name="fund"]:checked') || {}).value === 'other' && !f) return showError('Please enter a whole-dollar gift amount, or choose “Not this time”.', fundAmt);
     pay.disabled = true; pay.textContent = 'Taking you to secure payment…';
     call({
