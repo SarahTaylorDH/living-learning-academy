@@ -39,13 +39,21 @@
       <label class="gc-radio"><input type="radio" name="deliver_to" value="buyer" checked> Email it to me to print or forward</label>
       <label class="gc-radio"><input type="radio" name="deliver_to" value="recipient"> Email it straight to the recipient on a date I choose, like Christmas morning</label>
     </fieldset>
-    <div class="gc-row" id="gc-recipient" hidden>
-      <div class="field"><label for="gc-remail">Recipient’s email</label><input type="email" id="gc-remail" name="recipient_email" maxlength="200"></div>
-      <div class="field"><label for="gc-date">Send it on</label><input type="date" id="gc-date" name="send_on"></div>
+    <div id="gc-recipient" hidden>
+      <div class="gc-row">
+        <div class="field"><label for="gc-remail">Recipient’s email</label><input type="email" id="gc-remail" name="recipient_email" maxlength="200"></div>
+        <div class="field"><label for="gc-remail2">Confirm recipient’s email</label><input type="email" id="gc-remail2" name="recipient_email2" maxlength="200" autocomplete="off"></div>
+      </div>
+      <div class="gc-row">
+        <div class="field"><label for="gc-date">Send it on</label><input type="date" id="gc-date" name="send_on"></div>
+      </div>
     </div>
     <div class="gc-row">
       <div class="field"><label for="gc-name">Your name</label><input type="text" id="gc-name" name="buyer_name" maxlength="120" autocomplete="name" required></div>
+    </div>
+    <div class="gc-row">
       <div class="field"><label for="gc-email">Your email</label><input type="email" id="gc-email" name="buyer_email" maxlength="200" autocomplete="email" required></div>
+      <div class="field"><label for="gc-email2">Confirm your email</label><input type="email" id="gc-email2" name="buyer_email2" maxlength="200" autocomplete="off" required></div>
     </div>
 
     <div class="gc-donate">
@@ -75,6 +83,6 @@
     <button type="submit" class="gc-pay" id="gc-pay">Pay and send my gift card</button>
     <p class="gc-pay2">Secure card payment by Square. Prefer e-Transfer? Email <a href="mailto:info@livinglearningacademy.com">info@livinglearningacademy.com</a></p>
 
-    <p class="gc-terms">No expiry. Can be used toward any upcoming LLA course, camp, event or curriculum. In-person activities are currently offered in Greater Vancouver and the Fraser Valley. <span data-gc="promo-terms"></span>Gift cards can be used like cash on any LLA registration. Not redeemable for cash.</p>
+    <p class="gc-terms">No expiry. Good toward LLA courses, events and curriculum, as available. <span data-gc="promo-terms"></span>Gift cards can be used like cash on any LLA registration. Not redeemable for cash.</p>
   </form>
 </div>
