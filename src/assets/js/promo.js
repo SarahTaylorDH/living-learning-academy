@@ -51,7 +51,7 @@
     + '.lla-sale b{color:#E0B34A}'
     + '.lla-sale__btn{background:#E0B34A;color:#14213D!important;padding:6px 14px;border-radius:18px;text-decoration:none;white-space:nowrap}'
     + '.lla-sale__short,.lla-sale__tag-short{display:none}'
-    + '@media (max-width:700px){.lla-sale{font-size:13px;padding:7px 10px;gap:6px 10px;flex-wrap:nowrap}.lla-sale__long,.lla-sale__tag-long{display:none}.lla-sale__short,.lla-sale__tag-short{display:inline}.lla-sale__tag{font-size:12px;padding:4px 9px;box-shadow:0 0 0 2px rgba(200,16,46,.35)}.lla-sale__btn{padding:5px 12px}}'
+    + '@media (max-width:700px){.lla-sale{font-size:13px;padding:7px 10px;gap:6px 10px;flex-wrap:nowrap}.lla-sale__long,.lla-sale__tag-long{display:none}.lla-sale__tag-short{display:inline}.lla-sale__short{display:inline-block;text-align:left;line-height:1.25}.lla-sale__l1{display:block;white-space:nowrap;color:#E0B34A}.lla-sale__l2{display:block;white-space:nowrap;font-size:12px}.lla-sale__tag{font-size:12px;padding:4px 9px;box-shadow:0 0 0 2px rgba(200,16,46,.35)}.lla-sale__btn{padding:5px 12px}}'
     + '.lla-pop__box--sale{border-color:#E0B34A}'
     + '@media (max-width:600px){.lla-pop{padding:14px}.lla-pop__hd{padding:20px 18px 14px}.lla-pop__hd h2{font-size:26px}.lla-pop__hd p{font-size:15px}.lla-pop__bd{padding:16px 18px 20px}.lla-pop__bd p{font-size:15px}.lla-pop__x{top:2px;right:6px;width:44px;height:44px;font-size:30px}.lla-pop__go{display:block;font-size:17px;padding:14px 20px}}'
     + '.lla-pop__hd--sale{background:#14213D;background-image:none}'
@@ -85,15 +85,15 @@
       bar.setAttribute('role', 'region'); bar.setAttribute('aria-label', 'Boxing Week sale');
       bar.innerHTML = '<span class="lla-sale__tag"><span class="lla-sale__tag-long">BOXING WEEK ONLY</span><span class="lla-sale__tag-short">' + pct + '% OFF</span></span>'
         + '<span class="lla-sale__long"><b>' + pct + '% off all LLA courses.</b> Ends ' + SALE_END + '.</span>'
-        + '<span class="lla-sale__short"><b>Boxing Week sale</b> · ends ' + SALE_END_SHORT + '</span>'
+        + '<span class="lla-sale__short"><span class="lla-sale__l1">Boxing Week sale</span><span class="lla-sale__l2">Ends ' + SALE_END_SHORT + '</span></span>'
         + '<a class="lla-sale__btn" href="/programs/">See courses</a>';
       var header = document.querySelector('.site-header');
       if (header) header.parentNode.insertBefore(bar, header); else document.body.insertBefore(bar, document.body.firstChild);
 
-      // Home page pop-up: computers and phones, once per visitor, after the hero video has finished.
+      // Home page pop-up: computers and phones, on every visit (once per visit, not each time someone returns to the home page), after the hero video has finished.
       // Closes with the X (or Esc) or the Browse courses button.
       var seenKey = 'lla-sale-popup-boxing-2026';
-      var seen = false; try { seen = !!localStorage.getItem(seenKey); } catch (e) { /* ignore */ }
+      var seen = false; try { seen = !!sessionStorage.getItem(seenKey); } catch (e) { /* ignore */ }
       if (location.pathname !== '/' || seen) return;
       var shown = false;
       function showPop() {
@@ -111,7 +111,7 @@
         pop.addEventListener('click', function (e) { if (e.target === pop || e.target.closest('.lla-pop__x')) close(); });
         document.addEventListener('keydown', onKey);
         document.body.appendChild(pop);
-        try { localStorage.setItem(seenKey, '1'); } catch (e) { /* ignore */ }
+        try { sessionStorage.setItem(seenKey, '1'); } catch (e) { /* ignore */ }
         pop.querySelector('.lla-pop__go').focus();
       }
       // Wait for the hero video to finish. If it isn't playing (blocked or paused), show after 4 seconds; never wait past 30 seconds.
