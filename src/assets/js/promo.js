@@ -1,6 +1,7 @@
-// Gift card promotion: a festive banner on every page, and a one-time pop-up on the home page (computers only).
-// Shows only while a promotion is running in the database (public.promotions), so it switches itself off
-// when the promo ends. Wording comes from the promotion's name, percent and end date.
+// Promotions: a banner on every page, and a one-time pop-up on the home page (computers only).
+// 1) Gift card promotion (public.promotions): shows only while a promotion is running, then switches itself off.
+// 2) Boxing Week sale: 10% off every course. Shows only while the discount code BOXINGWEEK10 is live in the
+//    database (it expires by itself), and the register page applies it automatically at checkout.
 (function () {
   var cfg = window.LLA_CONFIG || {};
   if (!cfg.supabaseUrl || /^\/gift-cards\//.test(location.pathname)) return;
@@ -42,8 +43,78 @@
     + '.lla-pop__later{display:block;margin:12px auto 0;background:none;border:0;color:#666;font-size:14px;cursor:pointer;text-decoration:underline}'
     + '.lla-pop__x{position:absolute;top:6px;right:12px;background:none;border:0;color:#fff;font-size:26px;line-height:1;cursor:pointer}';
 
+  // ---- Boxing Week sale (courses) ----
+  var SALE_CODE = 'BOXINGWEEK10', SALE_END = 'Sunday, Jan. 3', SALE_END_SHORT = 'Jan. 3';
+  var SALE_CSS = ''
+    + '.lla-sale{background:#14213D;color:#fff;font:700 14px/1.35 Arial,Helvetica,sans-serif;padding:9px 14px;display:flex;justify-content:center;align-items:center;gap:8px 12px;flex-wrap:wrap;border-bottom:3px solid #E0B34A;text-align:center}'
+    + '.lla-sale__tag{background:#C8102E;color:#fff;font-size:11px;letter-spacing:.08em;padding:3px 8px;border-radius:4px;white-space:nowrap}'
+    + '.lla-sale b{color:#E0B34A}'
+    + '.lla-sale__btn{background:#E0B34A;color:#14213D!important;padding:6px 14px;border-radius:18px;text-decoration:none;white-space:nowrap}'
+    + '.lla-sale__short{display:none}'
+    + '@media (max-width:700px){.lla-sale{font-size:13px;padding:7px 10px;gap:6px 10px}.lla-sale__long,.lla-sale__tag{display:none}.lla-sale__short{display:inline}.lla-sale__btn{padding:4px 11px}}'
+    + '.lla-pop__box--sale{border-color:#E0B34A}'
+    + '.lla-pop__hd--sale{background:#14213D;background-image:none}'
+    + '.lla-pop__hd--sale p{color:#E0B34A}'
+    + '.lla-pop__pct{display:inline-block;background:#C8102E;color:#fff;font:700 24px/1 Arial,Helvetica,sans-serif;padding:7px 16px;border-radius:6px;margin:0 0 12px}'
+    + '.lla-pop__go--sale{background:#14213D;box-shadow:0 3px 0 #0a1122}';
+
+  function saleLive() {
+    try {
+      var c = JSON.parse(sessionStorage.getItem('lla-sale') || 'null');
+      if (c && now - c.at < 30 * 60 * 1000) return Promise.resolve(c.pct);
+    } catch (e) { /* ignore */ }
+    var key = cfg.supabaseAnonKey || '', h = { apikey: key, 'Content-Type': 'application/json' };
+    if (key.indexOf('eyJ') === 0) h.Authorization = 'Bearer ' + key;
+    return fetch(cfg.supabaseUrl.replace(/\/$/, '') + '/rest/v1/rpc/discount_check', {
+      method: 'POST', headers: h, body: JSON.stringify({ p_code: SALE_CODE, p_email: '', p_phone: '' }),
+    }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      var pct = j && j.ok ? Number(j.percent) || 0 : 0;
+      try { sessionStorage.setItem('lla-sale', JSON.stringify({ at: now, pct: pct })); } catch (e) { /* ignore */ }
+      return pct;
+    });
+  }
+
+  function sale() {
+    if (!cfg.supabaseAnonKey) return;
+    return saleLive().then(function (pct) {
+      if (!pct) return;
+      var style = document.createElement('style'); style.textContent = CSS + SALE_CSS; document.head.appendChild(style);
+      var bar = document.createElement('div');
+      bar.className = 'lla-sale';
+      bar.setAttribute('role', 'region'); bar.setAttribute('aria-label', 'Boxing Week sale');
+      bar.innerHTML = '<span class="lla-sale__tag">BOXING WEEK ONLY</span>'
+        + '<span class="lla-sale__long"><b>' + pct + '% off all LLA courses.</b> Ends ' + SALE_END + '.</span>'
+        + '<span class="lla-sale__short"><b>Boxing Week:</b> ' + pct + '% off all courses until ' + SALE_END_SHORT + '</span>'
+        + '<a class="lla-sale__btn" href="/programs/">See courses</a>';
+      var header = document.querySelector('.site-header');
+      if (header) header.parentNode.insertBefore(bar, header); else document.body.insertBefore(bar, document.body.firstChild);
+
+      // Home page pop-up: computers only, once per visitor. Closes with the X (or Esc) or the Browse courses button.
+      var seenKey = 'lla-sale-popup-boxing-2026';
+      var seen = false; try { seen = !!localStorage.getItem(seenKey); } catch (e) { /* ignore */ }
+      if (location.pathname !== '/' || seen || !window.matchMedia('(min-width: 900px)').matches) return;
+      setTimeout(function () {
+        var pop = document.createElement('div');
+        pop.className = 'lla-pop';
+        pop.innerHTML = '<div class="lla-pop__box lla-pop__box--sale" role="dialog" aria-modal="true" aria-labelledby="lla-pop-title">'
+          + '<button type="button" class="lla-pop__x" aria-label="Close">×</button>'
+          + '<div class="lla-pop__hd lla-pop__hd--sale"><h2 id="lla-pop-title">Boxing Week Sale</h2><p>Start the year with skills for life</p></div>'
+          + '<div class="lla-pop__bd"><span class="lla-pop__pct">' + pct + '% off</span>'
+          + '<p>Every LLA course. Applied automatically at checkout. Ends ' + SALE_END + '.</p>'
+          + '<a class="lla-pop__go lla-pop__go--sale" href="/programs/">Browse courses</a></div></div>';
+        function close() { pop.remove(); document.removeEventListener('keydown', onKey); }
+        function onKey(e) { if (e.key === 'Escape') close(); }
+        pop.addEventListener('click', function (e) { if (e.target === pop || e.target.closest('.lla-pop__x')) close(); });
+        document.addEventListener('keydown', onKey);
+        document.body.appendChild(pop);
+        try { localStorage.setItem(seenKey, '1'); } catch (e) { /* ignore */ }
+        pop.querySelector('.lla-pop__go').focus();
+      }, 4000);
+    });
+  }
+
   getPromo().then(function (p) {
-    if (!p) return;
+    if (!p) return sale();
     var style = document.createElement('style'); style.textContent = CSS; document.head.appendChild(style);
     var name = esc(p.name), pct = Number(p.percent_off), end = endText(p);
     var text = String(p.banner_text || ''), m = text.match(/^([^.!?]+[.!?])\s*(.*)$/);
