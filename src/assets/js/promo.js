@@ -90,10 +90,10 @@
       var header = document.querySelector('.site-header');
       if (header) header.parentNode.insertBefore(bar, header); else document.body.insertBefore(bar, document.body.firstChild);
 
-      // Home page pop-up: computers and phones, once per visitor, after the hero video has finished.
+      // Home page pop-up: computers and phones, on every visit (once per visit, not each time someone returns to the home page), after the hero video has finished.
       // Closes with the X (or Esc) or the Browse courses button.
       var seenKey = 'lla-sale-popup-boxing-2026';
-      var seen = false; try { seen = !!localStorage.getItem(seenKey); } catch (e) { /* ignore */ }
+      var seen = false; try { seen = !!sessionStorage.getItem(seenKey); } catch (e) { /* ignore */ }
       if (location.pathname !== '/' || seen) return;
       var shown = false;
       function showPop() {
@@ -111,7 +111,7 @@
         pop.addEventListener('click', function (e) { if (e.target === pop || e.target.closest('.lla-pop__x')) close(); });
         document.addEventListener('keydown', onKey);
         document.body.appendChild(pop);
-        try { localStorage.setItem(seenKey, '1'); } catch (e) { /* ignore */ }
+        try { sessionStorage.setItem(seenKey, '1'); } catch (e) { /* ignore */ }
         pop.querySelector('.lla-pop__go').focus();
       }
       // Wait for the hero video to finish. If it isn't playing (blocked or paused), show after 4 seconds; never wait past 30 seconds.
