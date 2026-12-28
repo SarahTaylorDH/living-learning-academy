@@ -212,7 +212,7 @@
     } catch (e) {}
   }
   function clearCart() {
-    state.items = []; state.code = ''; state.codePercent = 0; state.codeCents = 0; state.codeAll = false; state.codeLeft = 0; state.codeNotice = ''; state.codeError = ''; state.plan = ''; state.method = ''; state.fund = 'none'; state.fundOther = ''; state.etransfer_from = ''; state.autopay_ack = 0;
+    state.items = []; state.codeAuto = false; state.code = ''; state.codePercent = 0; state.codeCents = 0; state.codeAll = false; state.codeLeft = 0; state.codeNotice = ''; state.codeError = ''; state.plan = ''; state.method = ''; state.fund = 'none'; state.fundOther = ''; state.etransfer_from = ''; state.autopay_ack = 0;
     state.support = false; state.supportTypes = []; state.supportNotes = ''; state.fundingSource = ''; state.olSchool = ''; state.bestContact = '';
     state.fundKids = []; state.fundHold = 'hold'; state.holdAck = false; state.fundedDone = null;
     try { localStorage.removeItem(CART_KEY); } catch (e) {}
@@ -259,7 +259,7 @@
   // Discount codes are checked by the database (and checked again when the order is made).
   function checkCode(code) {
     return fetch(api('/rest/v1/rpc/discount_check'), { method: 'POST', headers: apiHeaders(),
-      body: JSON.stringify({ p_code: code, p_email: state.family.email, p_phone: state.family.phone }) })
+      body: JSON.stringify({ p_code: code, p_email: state.family.email || '', p_phone: state.family.phone || '' }) })
       .then(function (r) { if (!r.ok) throw new Error('code'); return r.json(); })
       .then(function (j) {
         if (j.ok) { state.code = j.code; state.codePercent = j.percent || 0; state.codeCents = j.amount_cents || 0; state.codeAll = !!j.all_courses && !(j.amount_cents > 0); state.codeLeft = j.uses_left > 0 ? j.uses_left : 0; state.codeNotice = j.notice || ''; state.codeError = ''; return true; }
@@ -272,15 +272,34 @@
     var el = dialog.querySelector('input[name="discount_code"]'), v = el ? el.value.trim() : '';
     if (!v || state.busy || !CONNECTED) return;
     state.busy = true;
-    checkCode(v).catch(function () { state.codeError = 'We couldn\'t check that code. Please try again.'; })
+    var hadSale = state.codeAuto; state.codeAuto = false;
+    checkCode(v).then(function (ok) {
+      if (ok || !hadSale) return;
+      // The typed code didn't work: keep the Boxing Week sale, and show why the code failed.
+      var err = state.codeError;
+      return checkCode(SALE_CODE).then(function (s) { state.codeAuto = !!s; state.codeError = err; });
+    }).catch(function () { state.codeError = 'We couldn\'t check that code. Please try again.'; })
       .then(function () { state.busy = false; render(); });
+  }
+  // Boxing Week sale: 10% off every course, applied automatically while the database says the code is live
+  // (BOXINGWEEK10 expires by itself). A family can remove it or type a different code.
+  var SALE_CODE = 'BOXINGWEEK10';
+  function autoSale() {
+    if (!CONNECTED || state.code || state.saleOff) return;
+    checkCode(SALE_CODE).then(function (ok) { state.codeAuto = !!ok; state.codeError = ''; renderBar(); }, function () {});
   }
   function codeNote() { return state.code && state.codeNotice ? '<p class="reg-warn"><strong>NOTE:</strong> ' + esc(state.codeNotice) + '</p>' : ''; }
   function codeBox() {
-    if (state.code && !priced().some(function (p) { return p.byCode; })) return '<p class="reg-note reg-hint">Code <strong>' + esc(state.code) + '</strong> isn\'t used: discounts can\'t be combined, and your Bundle &amp; Save discount is better on each course. <button type="button" class="reg-link" data-code-remove>Remove</button></p>';
-    if (state.code) return '<p class="reg-note reg-hint">Code <strong>' + esc(state.code) + '</strong> applied: ' + (state.codeCents ? money(state.codeCents) : state.codePercent + '%') + ' off ' + (state.codeAll ? 'every course' : 'one course') + '. <button type="button" class="reg-link" data-code-remove>Remove</button></p>' + codeNote();
-    return '<div class="reg-fields" style="grid-template-columns:1fr auto;align-items:end"><div><label for="reg-discount_code">Discount code</label><input id="reg-discount_code" name="discount_code" type="text" maxlength="40" autocomplete="off" autocapitalize="characters"' + (state.codeError ? ' aria-invalid="true"' : '') + '></div>' +
+    var used = priced().some(function (p) { return p.byCode; });
+    var entry = '<div class="reg-fields" style="grid-template-columns:1fr auto;align-items:end"><div><label for="reg-discount_code">Discount code</label><input id="reg-discount_code" name="discount_code" type="text" maxlength="40" autocomplete="off" autocapitalize="characters"' + (state.codeError ? ' aria-invalid="true"' : '') + '></div>' +
       '<button type="button" class="btn btn--outline" data-code-apply>Apply</button></div>' + (state.codeError ? '<span class="reg-err" role="alert">' + esc(state.codeError) + '</span>' : '');
+    if (state.code && state.codeAuto) {
+      // The sale is applied for the family: say so only when it is actually used (the Bundle & Save discount can be as good or better).
+      return (used ? '<p class="reg-note reg-hint"><strong>Boxing Week sale:</strong> ' + state.codePercent + '% off every course. <button type="button" class="reg-link" data-code-remove>Remove</button></p>' : '') + entry;
+    }
+    if (state.code && !used) return '<p class="reg-note reg-hint">Code <strong>' + esc(state.code) + '</strong> isn\'t used: discounts can\'t be combined, and your Bundle &amp; Save discount is better on each course. <button type="button" class="reg-link" data-code-remove>Remove</button></p>';
+    if (state.code) return '<p class="reg-note reg-hint">Code <strong>' + esc(state.code) + '</strong> applied: ' + (state.codeCents ? money(state.codeCents) : state.codePercent + '%') + ' off ' + (state.codeAll ? 'every course' : 'one course') + '. <button type="button" class="reg-link" data-code-remove>Remove</button></p>' + codeNote();
+    return entry;
   }
 
   // Optional series lines under a course name (e.g. Jr. Truth Detectives' current adventure).
@@ -481,7 +500,7 @@
       (list.length
         ? '<ul class="reg-cart">' + list.map(function (p, i) {
             return '<li><div><strong>' + esc(p.course.name) + '</strong><span>' + esc(p.item.child.first + ' ' + p.item.child.last) + ' · Fridays ' + esc(p.course.time) + '</span></div>' +
-              '<div class="reg-cart__price">' + money(p.monthly) + '<small>/month</small>' + (p.byCode ? '<em>' + (p.cents ? money(p.cents) + ' off course with code' : p.pct + '% off with code') + '</em>' : p.discount ? '<em>' + p.fam + '% Bundle &amp; Save</em>' : '') + '</div>' +
+              '<div class="reg-cart__price">' + money(p.monthly) + '<small>/month</small>' + (p.byCode ? '<em>' + (state.codeAuto ? p.pct + '% Boxing Week sale' : p.cents ? money(p.cents) + ' off course with code' : p.pct + '% off with code') + '</em>' : p.discount ? '<em>' + p.fam + '% Bundle &amp; Save</em>' : '') + '</div>' +
               '<button type="button" class="reg-cart__x" data-remove="' + i + '" aria-label="Remove ' + esc(p.course.name + ' for ' + p.item.child.first) + '">×</button></li>';
           }).join('') + '</ul>' +
           '<p class="reg-cart__total"><span>Total</span><strong>' + money(t.monthly) + '<small> per month</small></strong></p>' +
@@ -709,7 +728,7 @@
           '<p class="reg-note">Use any credit card, or a Visa Debit or Mastercard Debit card. Square saves your card securely for the second payment; LLA never sees or stores your card number.</p>' +
           '<label class="reg-check"><input type="checkbox" name="autopay_ack"' + (autopayOk(t) ? ' checked' : '') + (state.errors.autopay_ack ? ' aria-invalid="true"' : '') + '> <span>' + autopayText(t) + '</span></label>' +
           (state.errors.autopay_ack ? '<span class="reg-err" role="alert">' + esc(state.errors.autopay_ack) + '</span>' : '') : '') +
-        (state.plan === 'full' ? '<p class="reg-note reg-hint">One payment of ' + money(t.full) + ' for the full term' + (priced().some(function (p) { return p.byCode; }) ? ', including your discount code' : '') + '.</p>' +
+        (state.plan === 'full' ? '<p class="reg-note reg-hint">One payment of ' + money(t.full) + ' for the full term' + (priced().some(function (p) { return p.byCode; }) ? (state.codeAuto ? ', including the Boxing Week sale' : ', including your discount code') : '') + '.</p>' +
             '<p class="reg-label" style="margin:6px 0 10px">Pay by</p>' +
             '<div class="reg-seg">' +
               seg('method', 'etransfer', 'e-Transfer', '<span class="reg-pill">Preferred · Saves LLA card fees</span>') +
@@ -1086,7 +1105,7 @@
     if (e.target === overlay || e.target.closest('[data-close]')) { close(); return; }
     if (e.target.closest('[data-checkout]')) { checkout(); return; }
     if (e.target.closest('[data-code-apply]')) { applyCode(); return; }
-    if (e.target.closest('[data-code-remove]')) { state.code = ''; state.codePercent = 0; state.codeCents = 0; state.codeAll = false; state.codeError = ''; render(); return; }
+    if (e.target.closest('[data-code-remove]')) { if (state.codeAuto) state.saleOff = true; state.codeAuto = false; state.code = ''; state.codePercent = 0; state.codeCents = 0; state.codeAll = false; state.codeError = ''; render(); return; }
     var rm = e.target.closest('[data-remove]');
     if (rm) { state.items.splice(parseInt(rm.getAttribute('data-remove'), 10), 1); state.notice = ''; persist(); render(); return; }
     var ch = e.target.closest('[data-child]');
@@ -1187,6 +1206,7 @@
   renderLists();
   renderBar();
   loadSpots();
+  autoSale();
   // Back from Square's checkout: /register/?order=...
   var params = new URLSearchParams(location.search);
   if (params.get('order')) {
