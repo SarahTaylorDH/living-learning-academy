@@ -37,7 +37,7 @@
       blurb: 'Led by award-winning jazz vocalist, music educator and Pardalis Studio of Music owner Natalia Pardalis, teens learn to sing, act and bring a character to life, then perform a musical number together.',
       learn: ['Basic singing technique and healthy vocal habits', 'Common theatre terms and stage skills', 'Bringing a character to life through song and acting', 'Performing a musical number together for the class and parents, with choreography, spoken lines and possible solos'],
       climb: [['C', 'Character: discipline, encouragement and grace in rehearsal'], ['L', 'Leadership: the courage to perform and lift up the ensemble'], ['I', 'Independent thinking: interpreting a character and story'], ['M', 'Mastery of life skills: confident speaking, teamwork and focus'], ['B', 'Building impact: a performance that blesses its audience']],
-      faith: 'Taught from a Christian worldview, with Scripture woven into every class: learners are reminded that their gifts and talents come from God, and learn to use them to glorify Him and bless those around them. Everyone is welcome.',
+      faith: 'Taught by a Christian mentor who complements each music and theatre lesson with short biblical reminders: that our gifts and talents come from God, and that we can use them to glorify Him and bless others. Everyone is welcome.',
       verse: { text: '“Worship the Lord with gladness; come before him with joyful songs.”', ref: 'Psalm 100:2 (NIV)' } },
     { slug: 'truth-hunters', name: 'LLA Jr. Truth Detectives', ref: 'Truth Detectives', time: '12–2 pm', ages: '6–11', fw: 'CW', max: 16, dates: DATES_MAR12,
       mentor: 'Drea Humphrey', creds: 'Investigative Journalist · Documentarian · LLA Founder',
